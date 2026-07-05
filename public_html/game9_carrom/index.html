@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>2D Carrom</title>
+  <style>
+    :root {
+      --bg-color: #2C3E50;
+      --panel-bg: #ECF0F1;
+      --text-color: #2C3E50;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background-color: var(--bg-color);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+    }
+    .game-container {
+      display: flex;
+      flex-direction: row;
+      gap: 20px;
+      padding: 20px;
+      background: rgba(0,0,0,0.4);
+      border-radius: 15px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+    .canvas-container { position: relative; }
+    canvas {
+      display: block;
+      background: transparent;
+      border-radius: 15px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.8);
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    .panel {
+      width: 280px;
+      background: var(--panel-bg);
+      border-radius: 15px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 10px rgba(0,0,0,0.3);
+    }
+    .logo {
+      width: 100%; height: 60px;
+      background-image: url('assets/logo.svg');
+      background-size: contain; background-repeat: no-repeat; background-position: center;
+      margin-bottom: 20px;
+    }
+    .status-box {
+      background: #FFF; border: 2px solid #BDC3C7; border-radius: 8px;
+      padding: 15px; margin-bottom: 15px; text-align: center;
+    }
+    .turn-indicator { font-size: 20px; font-weight: bold; color: #2980B9; margin-bottom: 10px; }
+    .coins-info { display: flex; justify-content: space-around; font-size: 16px; font-weight: bold; }
+    .coin-count { display: flex; align-items: center; gap: 5px; }
+    .coin-icon { width: 20px; height: 20px; border-radius: 50%; border: 1px solid #000; }
+    .queen-status {
+      margin-top: 15px; padding: 5px; border-radius: 5px; font-size: 14px; font-weight: bold;
+      background: #FAD7A1; color: #E74C3C; border: 1px solid #E74C3C;
+    }
+    .btn {
+      width: 100%; padding: 12px; margin-bottom: 10px;
+      border: none; border-radius: 5px; font-size: 16px; font-weight: bold;
+      cursor: pointer; transition: all 0.2s; color: #FFF;
+    }
+    .btn-new { background: #27AE60; }
+    .btn-new:hover { background: #2ECC71; }
+    .btn-pause { background: #F39C12; }
+    .btn-pause:hover { background: #F1C40F; }
+    
+    .overlay {
+      position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.7); border-radius: 15px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      color: #FFF; z-index: 10;
+    }
+    .overlay h1 { font-size: 40px; margin-bottom: 10px; color: #F1C40F; text-shadow: 2px 2px 4px #000; }
+    .overlay p { font-size: 20px; margin-bottom: 20px; }
+    .overlay button { padding: 10px 20px; font-size: 18px; border-radius: 5px; border: none; background: #2980B9; color: white; cursor: pointer; }
+    .hidden { display: none !important; }
+
+    @media (max-width: 900px) {
+      .game-container { flex-direction: column; padding: 10px; }
+      .panel { width: 100%; padding: 10px; }
+      canvas { width: 100%; max-width: 600px; height: auto; }
+      .logo { height: 40px; margin-bottom: 10px; }
+    }
+  </style>
+  <!-- Mobile Touch Support -->
+  <script src="https://bernardo-castilho.github.io/DragDropTouch/DragDropTouch.js"></script>
+  <style>
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas, .board, #chessboard, .board-wrapper {
+      touch-action: none !important;
+    }
+    @media (max-width: 900px) {
+      body {
+        align-items: flex-start !important;
+        padding-top: 10px !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+      }
+      .game-container, .game-wrapper {
+        flex-direction: column !important;
+        width: max-content !important;
+        max-width: none !important;
+        padding: 10px !important;
+        margin: 0 auto !important;
+        align-items: center !important;
+        zoom: 0.8;
+      }
+      .panel, .side-panel {
+        width: 100% !important;
+        max-width: 500px !important;
+        margin-top: 15px !important;
+        flex: none !important;
+      }
+    }
+    @media (max-width: 480px) {
+      .game-container, .game-wrapper {
+        zoom: 0.65;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="game-container">
+  <div class="canvas-container">
+    <canvas id="gameCanvas" width="600" height="600"></canvas>
+    <div id="overlay" class="overlay hidden">
+      <h1 id="overlay-title">GAME OVER</h1>
+      <p id="overlay-desc">Player 1 Wins!</p>
+      <button onclick="initGame()">PLAY AGAIN</button>
+    </div>
+  </div>
+  
+  <div class="panel">
+    <div class="logo"></div>
+    <div class="status-box">
+      <div class="turn-indicator" id="turn-display">PLAYER 1's TURN (WHITE)</div>
+      <div class="coins-info">
+        <div class="coin-count">
+          <div class="coin-icon" style="background:#FFF;"></div>
+          <span id="white-count">9</span>
+        </div>
+        <div class="coin-count">
+          <div class="coin-icon" style="background:#222;"></div>
+          <span id="black-count">9</span>
+        </div>
+      </div>
+      <div class="queen-status" id="queen-display">QUEEN: ON BOARD</div>
+    </div>
+    
+    <div style="margin-top:auto;">
+      <button class="btn btn-pause" id="btn-pause">PAUSE</button>
+      <button class="btn btn-new" id="btn-new" onclick="initGame()">NEW GAME</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/**
+ * 2D CARROM PHYSICS ENGINE & GAME LOGIC
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const BOARD_SIZE = 600;
+
+// Config
+const FRICTION = 0.985;
+const RESTITUTION = 0.2;
+const BOARD_RESTITUTION = 0.2;
+const POCKET_RADIUS = 28;
+const INNER_OFFSET = 35;
+const BASELINE_OFFSET = 110;
+const STRIKER_RADIUS = 20;
+const COIN_RADIUS = 15;
+
+// Assets
+const images = {};
+const assetNames = ['board', 'white_coin', 'black_coin', 'queen', 'striker'];
+let assetsLoaded = 0;
+
+function loadAssets(callback) {
+  assetNames.forEach(name => {
+    const img = new Image();
+    img.src = `assets/${name}.svg`;
+    img.onload = () => {
+      images[name] = img;
+      assetsLoaded++;
+      if (assetsLoaded === assetNames.length) callback();
+    };
+  });
+}
+
+// Physics Classes
+class Circle {
+  constructor(x, y, radius, mass, type) {
+    this.x = x; this.y = y;
+    this.vx = 0; this.vy = 0;
+    this.radius = radius;
+    this.mass = mass;
+    this.type = type; // 'white', 'black', 'queen', 'striker'
+    this.pocketed = false;
+  }
+
+  update() {
+    if (this.pocketed) return;
+    this.x += this.vx;
+    this.y += this.vy;
+    this.vx *= FRICTION;
+    this.vy *= FRICTION;
+    
+    if (Math.abs(this.vx) < 0.05) this.vx = 0;
+    if (Math.abs(this.vy) < 0.05) this.vy = 0;
+
+    // Pocket detection first! (So coins don't bounce off the very corner)
+    const pockets = [
+      {x: INNER_OFFSET, y: INNER_OFFSET},
+      {x: BOARD_SIZE-INNER_OFFSET, y: INNER_OFFSET},
+      {x: INNER_OFFSET, y: BOARD_SIZE-INNER_OFFSET},
+      {x: BOARD_SIZE-INNER_OFFSET, y: BOARD_SIZE-INNER_OFFSET}
+    ];
+    let inPocket = false;
+    for (let p of pockets) {
+      const dist = Math.hypot(this.x - p.x, this.y - p.y);
+      if (dist < POCKET_RADIUS + this.radius * 0.4) {
+        this.pocketed = true;
+        this.vx = 0; this.vy = 0;
+        handlePocketed(this);
+        inPocket = true;
+        break;
+      }
+    }
+    
+    if (inPocket) return;
+
+    // Board boundary collision
+    const limit = BOARD_SIZE - INNER_OFFSET - this.radius;
+    const minLimit = INNER_OFFSET + this.radius;
+
+    if (this.x > limit) { this.x = limit; this.vx *= -BOARD_RESTITUTION; }
+    else if (this.x < minLimit) { this.x = minLimit; this.vx *= -BOARD_RESTITUTION; }
+
+    if (this.y > limit) { this.y = limit; this.vy *= -BOARD_RESTITUTION; }
+    else if (this.y < minLimit) { this.y = minLimit; this.vy *= -BOARD_RESTITUTION; }
+  }
+
+  draw(ctx) {
+    if (this.pocketed) return;
+    const imgName = this.type === 'queen' ? 'queen' : (this.type === 'striker' ? 'striker' : this.type + '_coin');
+    ctx.drawImage(images[imgName], this.x - this.radius, this.y - this.radius, this.radius*2, this.radius*2);
+  }
+}
+
+// Game State
+let coins = [];
+let striker;
+let state = {
+  playerTurn: 1, // 1 (White), 2 (Black)
+  whitePocketed: 0,
+  blackPocketed: 0,
+  queenState: 'board', // board, pocketed, covered
+  queenPocketedBy: 0,
+  isAiming: false,
+  dragStart: {x: 0, y: 0},
+  dragCurrent: {x: 0, y: 0},
+  isPaused: false,
+  isGameOver: false,
+  phase: 'place', // place, aim, moving
+  pocketedThisTurn: [],
+  foul: false
+};
+
+// Layout setup
+function arrangeCoins() {
+  coins = [];
+  const cx = BOARD_SIZE/2;
+  const cy = BOARD_SIZE/2;
+  // Queen
+  coins.push(new Circle(cx, cy, COIN_RADIUS, 1, 'queen'));
+  
+  // Inner ring (6 coins)
+  const r1 = COIN_RADIUS * 2 + 1;
+  for (let i=0; i<6; i++) {
+    const angle = i * Math.PI / 3;
+    const type = i % 2 === 0 ? 'white' : 'black';
+    coins.push(new Circle(cx + r1 * Math.cos(angle), cy + r1 * Math.sin(angle), COIN_RADIUS, 1, type));
+  }
+
+  // Outer ring (12 coins)
+  const r2 = COIN_RADIUS * 4 + 2;
+  for (let i=0; i<12; i++) {
+    const angle = i * Math.PI / 6;
+    let type;
+    if (i % 2 === 0) {
+      type = (i/2) % 2 === 0 ? 'black' : 'white';
+    } else {
+      type = ((i-1)/2) % 2 === 0 ? 'white' : 'black';
+    }
+    coins.push(new Circle(cx + r2 * Math.cos(angle), cy + r2 * Math.sin(angle), COIN_RADIUS, 1, type));
+  }
+}
+
+function resetStriker() {
+  // Player 1 at bottom, Player 2 at top
+  const y = state.playerTurn === 1 ? BOARD_SIZE - BASELINE_OFFSET - 10 : BASELINE_OFFSET + 10;
+  striker = new Circle(BOARD_SIZE/2, y, STRIKER_RADIUS, 1.5, 'striker');
+  state.phase = 'place';
+  state.pocketedThisTurn = [];
+  state.foul = false;
+}
+
+function initGame() {
+  document.getElementById('overlay').classList.add('hidden');
+  state = {
+    playerTurn: 1, whitePocketed: 0, blackPocketed: 0,
+    queenState: 'board', queenPocketedBy: 0,
+    isAiming: false, isPaused: false, isGameOver: false,
+    phase: 'place', pocketedThisTurn: [], foul: false
+  };
+  arrangeCoins();
+  resetStriker();
+  updateUI();
+  lastTime = performance.now();
+  requestAnimationFrame(gameLoop);
+}
+
+// Logic Rules
+function handlePocketed(coin) {
+  state.pocketedThisTurn.push(coin.type);
+}
+
+function resolveTurnEnd() {
+  let continueTurn = false;
+  let foul = state.foul;
+  let pColor = state.playerTurn === 1 ? 'white' : 'black';
+  let oppColor = state.playerTurn === 1 ? 'black' : 'white';
+
+  const pocketedTypes = state.pocketedThisTurn;
+  
+  if (pocketedTypes.includes('striker')) {
+    foul = true;
+    continueTurn = false;
+  }
+
+  let ownPocketed = pocketedTypes.filter(t => t === pColor).length;
+  let oppPocketed = pocketedTypes.filter(t => t === oppColor).length;
+  let queenPocketedNow = pocketedTypes.includes('queen');
+
+  if (foul) {
+    // Return one of own coins if possible (simplified penalty)
+    if (pColor === 'white' && state.whitePocketed > 0) {
+      state.whitePocketed--;
+      returnCoinToCenter('white');
+    } else if (pColor === 'black' && state.blackPocketed > 0) {
+      state.blackPocketed--;
+      returnCoinToCenter('black');
+    }
+    continueTurn = false;
+  } else {
+    if (ownPocketed > 0 || queenPocketedNow) {
+      continueTurn = true;
+    }
+  }
+
+  // Update actual counts
+  if (!foul) {
+    state.whitePocketed += pocketedTypes.filter(t => t === 'white').length;
+    state.blackPocketed += pocketedTypes.filter(t => t === 'black').length;
+  } else {
+    // If foul, opponent keeps theirs, own is subtracted by penalty
+    state.whitePocketed += pocketedTypes.filter(t => t === (pColor==='black'?'white':'')).length;
+    state.blackPocketed += pocketedTypes.filter(t => t === (pColor==='white'?'black':'')).length;
+  }
+
+  // Queen logic
+  if (state.queenState === 'pocketed') {
+    if (ownPocketed > 0 && !foul) {
+      state.queenState = 'covered';
+    } else {
+      // Failed to cover
+      state.queenState = 'board';
+      state.queenPocketedBy = 0;
+      returnCoinToCenter('queen');
+    }
+  }
+  
+  if (queenPocketedNow && !foul) {
+    state.queenState = 'pocketed';
+    state.queenPocketedBy = state.playerTurn;
+    // Must cover it THIS turn or NEXT turn. If ownPocketed > 0 THIS turn, it's covered!
+    if (ownPocketed > 0) {
+      state.queenState = 'covered';
+    }
+  }
+
+  // Check Win
+  if (state.whitePocketed >= 9 && state.queenState === 'covered') {
+    endGame("Player 1 (White) Wins!");
+    return;
+  }
+  if (state.blackPocketed >= 9 && state.queenState === 'covered') {
+    endGame("Player 2 (Black) Wins!");
+    return;
+  }
+
+  if (!continueTurn) {
+    state.playerTurn = state.playerTurn === 1 ? 2 : 1;
+  }
+
+  updateUI();
+  resetStriker();
+}
+
+function returnCoinToCenter(type) {
+  // Find a spot near center
+  const cx = BOARD_SIZE/2, cy = BOARD_SIZE/2;
+  coins.push(new Circle(cx, cy, COIN_RADIUS, 1, type));
+}
+
+function updateUI() {
+  const tDisp = document.getElementById('turn-display');
+  tDisp.innerText = `PLAYER ${state.playerTurn}'s TURN (${state.playerTurn === 1 ? 'WHITE' : 'BLACK'})`;
+  tDisp.style.color = state.playerTurn === 1 ? '#D35400' : '#2C3E50';
+  
+  document.getElementById('white-count').innerText = 9 - state.whitePocketed;
+  document.getElementById('black-count').innerText = 9 - state.blackPocketed;
+  
+  let qText = "QUEEN: ON BOARD";
+  if (state.queenState === 'pocketed') qText = `QUEEN: POCKETED (NEEDS COVER)`;
+  if (state.queenState === 'covered') qText = `QUEEN: COVERED BY P${state.queenPocketedBy}`;
+  document.getElementById('queen-display').innerText = qText;
+}
+
+function endGame(msg) {
+  state.isGameOver = true;
+  document.getElementById('overlay-title').innerText = "GAME OVER";
+  document.getElementById('overlay-desc').innerText = msg;
+  document.getElementById('overlay').classList.remove('hidden');
+}
+
+// Physics Loop
+function resolveCollisions() {
+  const allEntities = [striker, ...coins.filter(c => !c.pocketed)];
+  
+  for (let i = 0; i < allEntities.length; i++) {
+    for (let j = i + 1; j < allEntities.length; j++) {
+      const a = allEntities[i];
+      const b = allEntities[j];
+      
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = a.radius + b.radius;
+      
+      if (dist < minDist) {
+        // Resolve overlap
+        const overlap = minDist - dist;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const totalMass = a.mass + b.mass;
+        const ratioA = b.mass / totalMass;
+        const ratioB = a.mass / totalMass;
+        
+        a.x -= nx * overlap * ratioA;
+        a.y -= ny * overlap * ratioA;
+        b.x += nx * overlap * ratioB;
+        b.y += ny * overlap * ratioB;
+
+        // Resolve momentum
+        const rvx = b.vx - a.vx;
+        const rvy = b.vy - a.vy;
+        const velAlongNormal = rvx * nx + rvy * ny;
+        
+        if (velAlongNormal > 0) continue;
+        
+        const jImpulse = -(1 + RESTITUTION) * velAlongNormal;
+        const impulse = jImpulse / (1/a.mass + 1/b.mass);
+        
+        const impulseX = impulse * nx;
+        const impulseY = impulse * ny;
+        
+        a.vx -= impulseX / a.mass;
+        a.vy -= impulseY / a.mass;
+        b.vx += impulseX / b.mass;
+        b.vy += impulseY / b.mass;
+      }
+    }
+  }
+}
+
+let lastTime = 0;
+function gameLoop(time) {
+  if (state.isGameOver || state.isPaused) return;
+  // const dt = (time - lastTime) / 1000;
+  lastTime = time;
+
+  // Update logic
+  if (state.phase === 'moving') {
+    let moving = false;
+    striker.update();
+    if (Math.abs(striker.vx) > 0 || Math.abs(striker.vy) > 0) moving = true;
+    
+    coins.forEach(c => {
+      c.update();
+      if (!c.pocketed && (Math.abs(c.vx) > 0 || Math.abs(c.vy) > 0)) moving = true;
+    });
+
+    resolveCollisions(); // Run multiple iterations for stability
+    resolveCollisions();
+
+    if (!moving) {
+      resolveTurnEnd();
+    }
+  }
+
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+function draw() {
+  ctx.drawImage(images.board, 0, 0, BOARD_SIZE, BOARD_SIZE);
+  
+  coins.forEach(c => c.draw(ctx));
+  
+  if (state.phase === 'place' || state.phase === 'aim' || (state.phase === 'moving' && !striker.pocketed)) {
+    striker.draw(ctx);
+  }
+
+  // Draw Aiming Guide
+  if (state.phase === 'aim') {
+    const dx = state.dragStart.x - state.dragCurrent.x;
+    const dy = state.dragStart.y - state.dragCurrent.y;
+    const force = Math.min(Math.hypot(dx, dy), 200);
+    const angle = Math.atan2(dy, dx);
+    
+    const targetX = striker.x + Math.cos(angle) * force * 1.5;
+    const targetY = striker.y + Math.sin(angle) * force * 1.5;
+
+    // Sleek gradient line
+    const grad = ctx.createLinearGradient(striker.x, striker.y, targetX, targetY);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    grad.addColorStop(1, 'rgba(46, 204, 113, 0.9)');
+
+    ctx.beginPath();
+    ctx.moveTo(striker.x, striker.y);
+    ctx.lineTo(targetX, targetY);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    // Target reticle dot
+    ctx.beginPath();
+    ctx.arc(targetX, targetY, 8, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(46, 204, 113, 1)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(targetX, targetY, 14, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(46, 204, 113, 0.5)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+// Input Handling
+function getMousePos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  return {
+    x: (clientX - rect.left) * scaleX,
+    y: (clientY - rect.top) * scaleY
+  };
+}
+
+function startDrag(e) {
+  if (state.phase !== 'place') return;
+  const pos = getMousePos(e);
+  // Check if clicking near striker
+  if (Math.hypot(pos.x - striker.x, pos.y - striker.y) < STRIKER_RADIUS * 2) {
+    state.phase = 'aim';
+    state.dragStart = pos;
+    state.dragCurrent = pos;
+  }
+}
+
+function moveDrag(e) {
+  if (state.phase === 'place') {
+    // Slide striker along baseline
+    const pos = getMousePos(e);
+    const minX = BASELINE_OFFSET + 10; // 120, exact center of the left base circle
+    const maxX = BOARD_SIZE - BASELINE_OFFSET - 10; // 480, exact center of the right base circle
+    
+    if (Math.hypot(pos.x - striker.x, pos.y - striker.y) < STRIKER_RADIUS * 2) {
+       striker.x = Math.max(minX, Math.min(maxX, pos.x));
+    }
+  } else if (state.phase === 'aim') {
+    state.dragCurrent = getMousePos(e);
+  }
+}
+
+function endDrag(e) {
+  if (state.phase === 'aim') {
+    const dx = state.dragStart.x - state.dragCurrent.x;
+    const dy = state.dragStart.y - state.dragCurrent.y;
+    const force = Math.min(Math.hypot(dx, dy), 200) / 8; // Max speed 25
+    const angle = Math.atan2(dy, dx);
+    
+    if (force > 1) {
+      striker.vx = Math.cos(angle) * force;
+      striker.vy = Math.sin(angle) * force;
+      state.phase = 'moving';
+    } else {
+      state.phase = 'place';
+    }
+  }
+}
+
+canvas.addEventListener('mousedown', startDrag);
+canvas.addEventListener('mousemove', moveDrag);
+canvas.addEventListener('mouseup', endDrag);
+canvas.addEventListener('mouseleave', () => { if(state.phase === 'aim') state.phase = 'place'; });
+
+canvas.addEventListener('touchstart', e => { e.preventDefault(); startDrag(e); }, {passive:false});
+canvas.addEventListener('touchmove', e => { e.preventDefault(); moveDrag(e); }, {passive:false});
+canvas.addEventListener('touchend', e => { e.preventDefault(); endDrag(e); }, {passive:false});
+
+document.getElementById('btn-pause').addEventListener('click', (e) => {
+  state.isPaused = !state.isPaused;
+  e.target.innerText = state.isPaused ? "RESUME" : "PAUSE";
+  if (!state.isPaused) {
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+  }
+});
+
+// Boot
+loadAssets(() => {
+  initGame();
+});
+
+</script>
+</body>
+</html>
+
+
+
+

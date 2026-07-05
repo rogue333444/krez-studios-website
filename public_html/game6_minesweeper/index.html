@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Minesweeper</title>
+  <style>
+    :root {
+      --bg-main: #C0C0C0;
+      --border-light: #FFFFFF;
+      --border-dark: #808080;
+      --text-color: #000000;
+      --cell-size: 30px;
+    }
+    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    
+    body {
+      background-color: #333;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      padding: 20px;
+    }
+    
+    .window {
+      background-color: var(--bg-main);
+      padding: 10px;
+      border-left: 3px solid var(--border-light);
+      border-top: 3px solid var(--border-light);
+      border-right: 3px solid var(--border-dark);
+      border-bottom: 3px solid var(--border-dark);
+      box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+    }
+    
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 15px;
+      background: var(--bg-main);
+      padding: 10px;
+      border-left: 2px solid var(--border-dark);
+      border-top: 2px solid var(--border-dark);
+      border-right: 2px solid var(--border-light);
+      border-bottom: 2px solid var(--border-light);
+    }
+
+    .diff-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    select, button, input {
+      font-family: inherit;
+      padding: 4px 8px;
+    }
+
+    .custom-settings {
+      display: none;
+      gap: 10px;
+      align-items: center;
+      font-size: 14px;
+    }
+    .custom-settings input { width: 50px; }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background-color: var(--bg-main);
+      padding: 10px;
+      margin-bottom: 10px;
+      border-left: 3px solid var(--border-dark);
+      border-top: 3px solid var(--border-dark);
+      border-right: 3px solid var(--border-light);
+      border-bottom: 3px solid var(--border-light);
+    }
+    
+    .display {
+      background-color: #000;
+      color: #FF0000;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 28px;
+      font-weight: bold;
+      padding: 2px 5px;
+      min-width: 60px;
+      text-align: right;
+      border-left: 2px solid var(--border-dark);
+      border-top: 2px solid var(--border-dark);
+      border-right: 2px solid var(--border-light);
+      border-bottom: 2px solid var(--border-light);
+    }
+    
+    .smiley {
+      width: 40px;
+      height: 40px;
+      background-image: url('assets/smile_normal.svg');
+      background-size: cover;
+      background-position: center;
+      cursor: pointer;
+      border-left: 2px solid var(--border-light);
+      border-top: 2px solid var(--border-light);
+      border-right: 2px solid var(--border-dark);
+      border-bottom: 2px solid var(--border-dark);
+    }
+    .smiley:active {
+      border-left: 2px solid var(--border-dark);
+      border-top: 2px solid var(--border-dark);
+      border-right: 2px solid var(--border-light);
+      border-bottom: 2px solid var(--border-light);
+    }
+    
+    .board-container {
+      border-left: 3px solid var(--border-dark);
+      border-top: 3px solid var(--border-dark);
+      border-right: 3px solid var(--border-light);
+      border-bottom: 3px solid var(--border-light);
+      background: #808080;
+      overflow: auto;
+      max-width: 90vw;
+      max-height: 60vh;
+      width: max-content;
+      margin: 0 auto;
+    }
+
+    .board {
+      display: grid;
+      gap: 0;
+    }
+    
+    .cell {
+      width: var(--cell-size);
+      height: var(--cell-size);
+      background-color: var(--bg-main);
+      background-image: url('assets/cell_hidden.svg');
+      background-size: cover;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-weight: 900;
+      font-size: 20px;
+      cursor: default;
+    }
+
+    .cell.revealed {
+      background-image: url('assets/cell_revealed.svg');
+    }
+
+    .cell.mine { background-image: url('assets/mine.svg'), url('assets/cell_revealed.svg'); }
+    .cell.exploded { background-image: url('assets/exploded_mine.svg'), url('assets/cell_revealed.svg'); }
+    .cell.flag { background-image: url('assets/flag.svg'), url('assets/cell_hidden.svg'); }
+    .cell.wrong-flag { background-image: url('assets/mine.svg'), url('assets/cell_revealed.svg'); position: relative; }
+    .cell.wrong-flag::after {
+      content: "X"; color: red; position: absolute; font-size: 24px; font-weight: bold;
+    }
+
+    .num-1 { color: #0000FF; }
+    .num-2 { color: #008000; }
+    .num-3 { color: #FF0000; }
+    .num-4 { color: #000080; }
+    .num-5 { color: #800000; }
+    .num-6 { color: #008080; }
+    .num-7 { color: #000000; }
+    .num-8 { color: #808080; }
+
+  </style>
+  <!-- Mobile Touch Support -->
+  <script src="https://bernardo-castilho.github.io/DragDropTouch/DragDropTouch.js"></script>
+  <style>
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas, .board, #chessboard, .board-wrapper {
+      touch-action: none !important;
+    }
+    @media (max-width: 900px) {
+      body {
+        align-items: flex-start !important;
+        padding-top: 10px !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+      }
+      .game-container, .game-wrapper {
+        flex-direction: column !important;
+        width: max-content !important;
+        max-width: none !important;
+        padding: 10px !important;
+        margin: 0 auto !important;
+        align-items: center !important;
+        zoom: 0.8;
+      }
+      .panel, .side-panel {
+        width: 100% !important;
+        max-width: 500px !important;
+        margin-top: 15px !important;
+        flex: none !important;
+      }
+    }
+    @media (max-width: 480px) {
+      .game-container, .game-wrapper {
+        zoom: 0.65;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="window">
+    <div class="controls">
+      <div class="diff-row">
+        <label>Difficulty:</label>
+        <select id="difficulty">
+          <option value="beginner">Beginner (9x9)</option>
+          <option value="intermediate">Intermediate (16x16)</option>
+          <option value="expert">Expert (30x16)</option>
+          <option value="custom">Custom</option>
+        </select>
+        <button id="btn-new">New Game</button>
+      </div>
+      <div class="custom-settings" id="custom-settings">
+        W: <input type="number" id="cust-w" min="9" max="50" value="20">
+        H: <input type="number" id="cust-h" min="9" max="50" value="20">
+        M: <input type="number" id="cust-m" min="1" max="500" value="50">
+      </div>
+    </div>
+
+    <div class="header">
+      <div class="display" id="mine-counter">010</div>
+      <div class="smiley" id="smiley"></div>
+      <div class="display" id="timer">000</div>
+    </div>
+
+    <div class="board-container">
+      <div class="board" id="board"></div>
+    </div>
+  </div>
+
+  <script>
+    const boardEl = document.getElementById('board');
+    const smileyEl = document.getElementById('smiley');
+    const mineCounterEl = document.getElementById('mine-counter');
+    const timerEl = document.getElementById('timer');
+    const diffSelect = document.getElementById('difficulty');
+    const customSettings = document.getElementById('custom-settings');
+
+    let rows = 9, cols = 9, totalMines = 10;
+    let grid = [];
+    let state = 'stopped'; // 'stopped', 'playing', 'won', 'lost'
+    let firstClick = true;
+    let flagsPlaced = 0;
+    let timeElapsed = 0;
+    let timerInterval = null;
+    let cellsRevealed = 0;
+
+    let touchTimer = null; // for mobile long press
+
+    const difficulties = {
+      beginner: { w: 9, h: 9, m: 10 },
+      intermediate: { w: 16, h: 16, m: 40 },
+      expert: { w: 30, h: 16, m: 99 }
+    };
+
+    diffSelect.addEventListener('change', () => {
+      if (diffSelect.value === 'custom') {
+        customSettings.style.display = 'flex';
+      } else {
+        customSettings.style.display = 'none';
+        initGame();
+      }
+    });
+
+    document.getElementById('btn-new').addEventListener('click', initGame);
+    smileyEl.addEventListener('click', initGame);
+
+    function initGame() {
+      stopTimer();
+      timeElapsed = 0;
+      timerEl.innerText = '000';
+      state = 'stopped';
+      firstClick = true;
+      flagsPlaced = 0;
+      cellsRevealed = 0;
+      smileyEl.style.backgroundImage = "url('assets/smile_normal.svg')";
+
+      if (diffSelect.value === 'custom') {
+        cols = Math.min(50, Math.max(9, parseInt(document.getElementById('cust-w').value) || 9));
+        rows = Math.min(50, Math.max(9, parseInt(document.getElementById('cust-h').value) || 9));
+        totalMines = Math.min(rows * cols - 1, Math.max(1, parseInt(document.getElementById('cust-m').value) || 10));
+      } else {
+        cols = difficulties[diffSelect.value].w;
+        rows = difficulties[diffSelect.value].h;
+        totalMines = difficulties[diffSelect.value].m;
+      }
+
+      updateMineCounter();
+      boardEl.style.gridTemplateColumns = `repeat(${cols}, var(--cell-size))`;
+      boardEl.innerHTML = '';
+      grid = [];
+
+      for (let r = 0; r < rows; r++) {
+        let rowArray = [];
+        for (let c = 0; c < cols; c++) {
+          const cell = { r, c, isMine: false, revealed: false, flagged: false, neighbors: 0, el: document.createElement('div') };
+          cell.el.className = 'cell';
+          cell.el.dataset.r = r;
+          cell.el.dataset.c = c;
+          
+          // Interactions
+          cell.el.addEventListener('mousedown', (e) => handleMouseDown(e, cell));
+          cell.el.addEventListener('mouseup', (e) => handleMouseUp(e, cell));
+          cell.el.addEventListener('contextmenu', (e) => { e.preventDefault(); toggleFlag(cell); });
+          cell.el.addEventListener('dblclick', (e) => chord(cell));
+
+          // Mobile long press
+          cell.el.addEventListener('touchstart', (e) => {
+            touchTimer = setTimeout(() => { toggleFlag(cell); touchTimer = null; }, 500);
+          });
+          cell.el.addEventListener('touchend', (e) => {
+            if (touchTimer) { clearTimeout(touchTimer); handleMouseUp({button: 0}, cell); }
+            e.preventDefault();
+          });
+
+          boardEl.appendChild(cell.el);
+          rowArray.push(cell);
+        }
+        grid.push(rowArray);
+      }
+      saveGame();
+    }
+
+    function plantMines(safeCell) {
+      let minesPlanted = 0;
+      while (minesPlanted < totalMines) {
+        let r = Math.floor(Math.random() * rows);
+        let c = Math.floor(Math.random() * cols);
+        // Ensure safe area around first click (3x3 safe zone)
+        let isSafeZone = Math.abs(r - safeCell.r) <= 1 && Math.abs(c - safeCell.c) <= 1;
+        if (!grid[r][c].isMine && !isSafeZone) {
+          grid[r][c].isMine = true;
+          minesPlanted++;
+        }
+      }
+      // Calculate neighbors
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (!grid[r][c].isMine) {
+            let count = 0;
+            for (let i = -1; i <= 1; i++) {
+              for (let j = -1; j <= 1; j++) {
+                if (r+i >= 0 && r+i < rows && c+j >= 0 && c+j < cols && grid[r+i][c+j].isMine) count++;
+              }
+            }
+            grid[r][c].neighbors = count;
+          }
+        }
+      }
+    }
+
+    let isMouseLeftDown = false;
+    let isMouseRightDown = false;
+    
+    function handleMouseDown(e, cell) {
+      if (state === 'won' || state === 'lost') return;
+      if (e.button === 0) isMouseLeftDown = true;
+      if (e.button === 2) isMouseRightDown = true;
+      if (e.button === 1 || (isMouseLeftDown && isMouseRightDown)) {
+        e.preventDefault();
+        // Middle click chording highlighting can be added here
+      }
+    }
+
+    function handleMouseUp(e, cell) {
+      if (state === 'won' || state === 'lost') return;
+      if (e.button === 1 || (isMouseLeftDown && isMouseRightDown)) {
+        chord(cell);
+      } else if (e.button === 0 && !cell.flagged) {
+        revealCell(cell);
+      }
+      if (e.button === 0) isMouseLeftDown = false;
+      if (e.button === 2) isMouseRightDown = false;
+    }
+
+    function revealCell(cell) {
+      if (cell.revealed || cell.flagged || state === 'won' || state === 'lost') return;
+
+      if (firstClick) {
+        firstClick = false;
+        state = 'playing';
+        startTimer();
+        plantMines(cell);
+      }
+
+      cell.revealed = true;
+      cell.el.classList.add('revealed');
+      cellsRevealed++;
+
+      if (cell.isMine) {
+        cell.el.classList.add('exploded');
+        gameOver(false);
+        return;
+      }
+
+      if (cell.neighbors > 0) {
+        cell.el.innerText = cell.neighbors;
+        cell.el.classList.add(`num-${cell.neighbors}`);
+      } else {
+        // Flood fill empty
+        for (let i = -1; i <= 1; i++) {
+          for (let j = -1; j <= 1; j++) {
+            let nr = cell.r + i, nc = cell.c + j;
+            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+              revealCell(grid[nr][nc]);
+            }
+          }
+        }
+      }
+
+      if (cellsRevealed === rows * cols - totalMines) {
+        gameOver(true);
+      } else {
+        saveGame();
+      }
+    }
+
+    function toggleFlag(cell) {
+      if (cell.revealed || state !== 'playing') return;
+      cell.flagged = !cell.flagged;
+      cell.el.classList.toggle('flag', cell.flagged);
+      flagsPlaced += cell.flagged ? 1 : -1;
+      updateMineCounter();
+      saveGame();
+    }
+
+    function chord(cell) {
+      if (!cell.revealed || cell.neighbors === 0 || state !== 'playing') return;
+      let flaggedNeighbors = 0;
+      let neighborsToReveal = [];
+      
+      for (let i = -1; i <= 1; i++) {
+        for (let j = -1; j <= 1; j++) {
+          let nr = cell.r + i, nc = cell.c + j;
+          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+            if (grid[nr][nc].flagged) flaggedNeighbors++;
+            else if (!grid[nr][nc].revealed) neighborsToReveal.push(grid[nr][nc]);
+          }
+        }
+      }
+
+      if (flaggedNeighbors === cell.neighbors) {
+        neighborsToReveal.forEach(n => revealCell(n));
+      }
+    }
+
+    function gameOver(win) {
+      stopTimer();
+      state = win ? 'won' : 'lost';
+      smileyEl.style.backgroundImage = win ? "url('assets/smile_win.svg')" : "url('assets/smile_lose.svg')";
+      
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          let cell = grid[r][c];
+          if (win && cell.isMine && !cell.flagged) {
+            cell.flagged = true;
+            cell.el.classList.add('flag');
+            flagsPlaced++;
+          } else if (!win) {
+            if (cell.isMine && !cell.flagged && !cell.el.classList.contains('exploded')) {
+              cell.el.classList.add('mine');
+            } else if (!cell.isMine && cell.flagged) {
+              cell.el.classList.add('wrong-flag');
+            }
+          }
+        }
+      }
+      updateMineCounter();
+      localStorage.removeItem('minesweeper_save');
+    }
+
+    function updateMineCounter() {
+      let count = totalMines - flagsPlaced;
+      mineCounterEl.innerText = count < 0 ? String(count).padStart(3, '0') : String(count).padStart(3, '0');
+    }
+
+    function startTimer() {
+      if (timerInterval) clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timeElapsed++;
+        if (timeElapsed <= 999) timerEl.innerText = String(timeElapsed).padStart(3, '0');
+        if (timeElapsed % 5 === 0) saveGame();
+      }, 1000);
+    }
+    function stopTimer() { clearInterval(timerInterval); }
+
+    function saveGame() {
+      if (state === 'won' || state === 'lost') return;
+      const savedState = {
+        rows, cols, totalMines, state, firstClick, flagsPlaced, timeElapsed, cellsRevealed,
+        difficulty: diffSelect.value,
+        gridData: grid.map(row => row.map(c => ({ m: c.isMine, r: c.revealed, f: c.flagged, n: c.neighbors })))
+      };
+      localStorage.setItem('minesweeper_save', JSON.stringify(savedState));
+    }
+
+    function loadGame() {
+      const saved = localStorage.getItem('minesweeper_save');
+      if (!saved) return false;
+      try {
+        const data = JSON.parse(saved);
+        rows = data.rows; cols = data.cols; totalMines = data.totalMines;
+        state = data.state; firstClick = data.firstClick; flagsPlaced = data.flagsPlaced;
+        timeElapsed = data.timeElapsed; cellsRevealed = data.cellsRevealed;
+        
+        diffSelect.value = data.difficulty;
+        if(data.difficulty === 'custom') customSettings.style.display = 'flex';
+        
+        boardEl.style.gridTemplateColumns = `repeat(${cols}, var(--cell-size))`;
+        boardEl.innerHTML = '';
+        grid = [];
+        
+        for (let r = 0; r < rows; r++) {
+          let rowArray = [];
+          for (let c = 0; c < cols; c++) {
+            let sd = data.gridData[r][c];
+            const cell = { r, c, isMine: sd.m, revealed: sd.r, flagged: sd.f, neighbors: sd.n, el: document.createElement('div') };
+            cell.el.className = 'cell';
+            if (cell.revealed) {
+              cell.el.classList.add('revealed');
+              if (cell.neighbors > 0 && !cell.isMine) {
+                cell.el.innerText = cell.neighbors;
+                cell.el.classList.add(`num-${cell.neighbors}`);
+              }
+            }
+            if (cell.flagged) cell.el.classList.add('flag');
+            
+            cell.el.dataset.r = r; cell.el.dataset.c = c;
+            
+            // Events
+            cell.el.addEventListener('mousedown', (e) => handleMouseDown(e, cell));
+            cell.el.addEventListener('mouseup', (e) => handleMouseUp(e, cell));
+            cell.el.addEventListener('contextmenu', (e) => { e.preventDefault(); toggleFlag(cell); });
+            cell.el.addEventListener('dblclick', (e) => chord(cell));
+            cell.el.addEventListener('touchstart', (e) => {
+              touchTimer = setTimeout(() => { toggleFlag(cell); touchTimer = null; }, 500);
+            });
+            cell.el.addEventListener('touchend', (e) => {
+              if (touchTimer) { clearTimeout(touchTimer); handleMouseUp({button: 0}, cell); }
+              e.preventDefault();
+            });
+
+            boardEl.appendChild(cell.el);
+            rowArray.push(cell);
+          }
+          grid.push(rowArray);
+        }
+        updateMineCounter();
+        timerEl.innerText = String(timeElapsed).padStart(3, '0');
+        if (state === 'playing') startTimer();
+        return true;
+      } catch(e) { return false; }
+    }
+
+    // Context menu globally block to prevent weird right click popups on borders
+    document.addEventListener('contextmenu', e => { if (e.target.closest('.board-container')) e.preventDefault(); });
+
+    if (!loadGame()) {
+      initGame();
+    }
+  </script>
+</body>
+</html>
+
+
+
+

@@ -1,0 +1,11 @@
+<svg width="420" height="820" xmlns="http://www.w3.org/2000/svg">
+    <!-- Board Frame for 10x20 grid (40px per cell = 400x800) + 10px border -->
+    <rect x="0" y="0" width="420" height="820" rx="8" fill="#1E1E1E" stroke="#333333" stroke-width="6"/>
+    <!-- Grid background pattern -->
+    <defs>
+      <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse" x="10" y="10">
+        <rect width="40" height="40" fill="none" stroke="#2A2A2A" stroke-width="1"/>
+      </pattern>
+    </defs>
+    <rect x="10" y="10" width="400" height="800" fill="url(#grid)" />
+  </svg>

@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2D Ludo Game</title>
+  <style>
+    :root {
+      --red: #E53935;
+      --green: #43A047;
+      --yellow: #FDD835;
+      --blue: #1E88E5;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f0f2f5;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .game-container {
+      display: flex;
+      flex-direction: row;
+      gap: 20px;
+      max-width: 1000px;
+      width: 95%;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+    }
+    .board-container {
+      flex: 1;
+      max-width: 600px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .board {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1/1;
+      background-image: url('assets/board.svg');
+      background-size: cover;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      border-radius: 8px;
+    }
+    .token {
+      position: absolute;
+      width: 6.666%;
+      height: 6.666%;
+      background-size: 100% 100%;
+      transition: left 0.3s ease, top 0.3s ease, transform 0.3s ease;
+      cursor: not-allowed;
+      z-index: 10;
+    }
+    .token.highlight {
+      cursor: pointer;
+      animation: pulse 1s infinite alternate;
+      z-index: 20;
+    }
+    @keyframes pulse {
+      0% { filter: drop-shadow(0 0 2px white) brightness(1); transform: scale(1.1); }
+      100% { filter: drop-shadow(0 0 8px gold) brightness(1.2); transform: scale(1.2); }
+    }
+    .side-panel {
+      width: 300px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+      background: #fafafa;
+      border-radius: 12px;
+      border: 1px solid #ddd;
+    }
+    h1 { margin-top: 0; color: #333; }
+    .status {
+      font-size: 1.5em;
+      font-weight: bold;
+      margin-bottom: 20px;
+      padding: 10px 20px;
+      border-radius: 8px;
+      color: white;
+      text-transform: capitalize;
+      transition: background-color 0.3s;
+    }
+    .dice-container {
+      width: 100px;
+      height: 100px;
+      margin: 20px 0;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    .dice-container:hover {
+      transform: scale(1.05);
+    }
+    .dice-container.disabled {
+      cursor: not-allowed;
+      opacity: 0.7;
+    }
+    .dice-container img {
+      width: 100%;
+      height: 100%;
+    }
+    .dice-rolling {
+      animation: shake 0.4s ease-in-out infinite;
+    }
+    @keyframes shake {
+      0% { transform: rotate(0deg) scale(1.1); }
+      25% { transform: rotate(15deg) scale(1.1); }
+      50% { transform: rotate(0deg) scale(1.1); }
+      75% { transform: rotate(-15deg) scale(1.1); }
+      100% { transform: rotate(0deg) scale(1.1); }
+    }
+    button {
+      padding: 12px 24px;
+      margin: 10px 0;
+      font-size: 1.1em;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      background: #333;
+      color: white;
+      transition: background 0.2s;
+      width: 100%;
+    }
+    button:hover { background: #555; }
+    .msg {
+      margin-top: 20px;
+      font-size: 1.1em;
+      color: #666;
+      text-align: center;
+      min-height: 40px;
+    }
+    @media (max-width: 800px) {
+      .game-container {
+        flex-direction: column;
+        align-items: center;
+      }
+      .side-panel {
+        width: 100%;
+        max-width: 400px;
+      }
+    }
+  </style>
+  <!-- Mobile Touch Support -->
+  <script src="https://bernardo-castilho.github.io/DragDropTouch/DragDropTouch.js"></script>
+  <style>
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas, .board, #chessboard, .board-wrapper {
+      touch-action: none !important;
+    }
+    @media (max-width: 900px) {
+      body {
+        align-items: flex-start !important;
+        padding-top: 10px !important;
+        overflow-y: auto !important;
+      }
+      .game-container, .game-wrapper {
+        flex-direction: column !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 5px !important;
+        margin: 0 auto !important;
+        align-items: center !important;
+      }
+      canvas, .board {
+        max-width: 100% !important;
+        height: auto !important;
+      }
+      .panel, .side-panel {
+        width: 100% !important;
+        max-width: 500px !important;
+        margin-top: 15px !important;
+        flex: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="game-container">
+  <div class="board-container">
+    <div class="board" id="board"></div>
+  </div>
+  <div class="side-panel">
+    <h1>LUDO</h1>
+    <div class="status" id="status" style="background-color: var(--red);">Red's Turn</div>
+    <div class="dice-container" id="dice-container" onclick="rollDice()">
+      <img id="dice-img" src="assets/dice_1.svg" alt="Dice">
+    </div>
+    <div class="msg" id="msg">Click the dice to roll!</div>
+    <div style="flex-grow: 1;"></div>
+    <button onclick="newGame()">Restart Game</button>
+  </div>
+</div>
+
+<script>
+  const players = ['red', 'green', 'yellow', 'blue'];
+  const colors = { red: '#E53935', green: '#43A047', yellow: '#FDD835', blue: '#1E88E5' };
+  
+  // 52-step common path starting from Red's start (1,6) clockwise
+  const pathCoords = [
+    [1,6], [2,6], [3,6], [4,6], [5,6],
+    [6,5], [6,4], [6,3], [6,2], [6,1], [6,0],
+    [7,0], [8,0],
+    [8,1], [8,2], [8,3], [8,4], [8,5],
+    [9,6], [10,6], [11,6], [12,6], [13,6], [14,6],
+    [14,7], [14,8],
+    [13,8], [12,8], [11,8], [10,8], [9,8],
+    [8,9], [8,10], [8,11], [8,12], [8,13], [8,14],
+    [7,14], [6,14],
+    [6,13], [6,12], [6,11], [6,10], [6,9],
+    [5,8], [4,8], [3,8], [2,8], [1,8], [0,8],
+    [0,7], [0,6]
+  ];
+
+  const playerConfigs = {
+    red: { startIdx: 0, homePath: [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]], base: [[1.5,1.5],[3.5,1.5],[1.5,3.5],[3.5,3.5]] },
+    green: { startIdx: 13, homePath: [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]], base: [[10.5,1.5],[12.5,1.5],[10.5,3.5],[12.5,3.5]] },
+    yellow: { startIdx: 26, homePath: [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]], base: [[10.5,10.5],[12.5,10.5],[10.5,12.5],[12.5,12.5]] },
+    blue: { startIdx: 39, homePath: [[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]], base: [[1.5,10.5],[3.5,10.5],[1.5,12.5],[3.5,12.5]] }
+  };
+
+  const safeZones = [0, 8, 13, 21, 26, 34, 39, 47];
+
+  let tokens = { red: [], green: [], yellow: [], blue: [] };
+  let currentPlayerIdx = 0;
+  let state = 'ROLLING'; // ROLLING, MOVING
+  let currentRoll = 0;
+  let consecutiveSixes = 0;
+  let extraTurn = false;
+
+  function initBoard() {
+    const board = document.getElementById('board');
+    board.innerHTML = '';
+    for (let p of players) {
+      for (let i = 0; i < 4; i++) {
+        let el = document.createElement('div');
+        el.className = 'token';
+        el.id = `token-${p}-${i}`;
+        el.style.backgroundImage = `url('assets/${p}_token.svg')`;
+        el.onclick = () => handleTokenClick(p, i);
+        board.appendChild(el);
+      }
+    }
+  }
+
+  function getCoordinates(color, relIdx, tokenIndex) {
+    if (relIdx === -1) return playerConfigs[color].base[tokenIndex];
+    if (relIdx >= 0 && relIdx <= 50) return pathCoords[(relIdx + playerConfigs[color].startIdx) % 52];
+    if (relIdx >= 51 && relIdx <= 56) return playerConfigs[color].homePath[relIdx - 51];
+    return playerConfigs[color].homePath[5]; // Safe fallback
+  }
+
+  function renderTokens() {
+    let spots = {};
+    for (let p of players) {
+      for (let i = 0; i < 4; i++) {
+        let pos = tokens[p][i];
+        let coord = getCoordinates(p, pos, i);
+        let key = coord.join(',');
+        if (!spots[key]) spots[key] = [];
+        spots[key].push({player: p, index: i, coord: coord});
+      }
+    }
+    
+    let cs = 100 / 15;
+    for (let key in spots) {
+      let list = spots[key];
+      let count = list.length;
+      list.forEach((item, idx) => {
+        let el = document.getElementById(`token-${item.player}-${item.index}`);
+        let bx = item.coord[0] * cs;
+        let by = item.coord[1] * cs;
+        
+        if (count > 1 && tokens[item.player][item.index] !== -1) {
+           let ox = (idx % 2 === 0 ? -1 : 1) * 15; // px offsets approx for scaling
+           let oy = (idx < 2 ? -1 : 1) * 15;
+           if (count === 2) { ox = (idx === 0 ? -1 : 1) * 15; oy = 0; }
+           // CSS transforms combine scale and translate
+           el.style.left = `calc(${bx}% + ${ox/4}%)`;
+           el.style.top = `calc(${by}% + ${oy/4}%)`;
+           el.style.transform = 'scale(0.7)';
+        } else {
+           el.style.left = `${bx}%`;
+           el.style.top = `${by}%`;
+           el.style.transform = 'scale(1)';
+        }
+      });
+    }
+  }
+
+  function newGame() {
+    tokens = {
+      red: [-1, -1, -1, -1],
+      green: [-1, -1, -1, -1],
+      yellow: [-1, -1, -1, -1],
+      blue: [-1, -1, -1, -1]
+    };
+    currentPlayerIdx = 0;
+    state = 'ROLLING';
+    consecutiveSixes = 0;
+    extraTurn = false;
+    currentRoll = 1;
+    document.getElementById('dice-img').src = `assets/dice_1.svg`;
+    updateUI();
+    initBoard();
+    renderTokens();
+  }
+
+  function setMsg(m) {
+    document.getElementById('msg').innerText = m;
+  }
+
+  function updateUI() {
+    let p = players[currentPlayerIdx];
+    let st = document.getElementById('status');
+    st.innerText = p.charAt(0).toUpperCase() + p.slice(1) + "'s Turn";
+    st.style.backgroundColor = colors[p];
+    
+    let diceCont = document.getElementById('dice-container');
+    if (state === 'ROLLING') {
+      diceCont.classList.remove('disabled');
+      setMsg("Click the dice to roll!");
+    } else {
+      diceCont.classList.add('disabled');
+    }
+  }
+
+  function rollDice() {
+    if (state !== 'ROLLING') return;
+    state = 'ANIMATING';
+    let diceCont = document.getElementById('dice-container');
+    let diceImg = document.getElementById('dice-img');
+    diceCont.classList.add('dice-rolling');
+    setMsg("Rolling...");
+
+    setTimeout(() => {
+      diceCont.classList.remove('dice-rolling');
+      currentRoll = Math.floor(Math.random() * 6) + 1;
+      diceImg.src = `assets/dice_${currentRoll}.svg`;
+      
+      if (currentRoll === 6) {
+        consecutiveSixes++;
+        if (consecutiveSixes === 3) {
+          setMsg("Three 6s! Turn ends.");
+          setTimeout(endTurn, 1500);
+          return;
+        }
+      } else {
+        consecutiveSixes = 0;
+      }
+      
+      if (hasValidMoves()) {
+        state = 'MOVING';
+        setMsg(`Rolled a ${currentRoll}. Select a token to move.`);
+        highlightValidMoves();
+      } else {
+        setMsg(`Rolled a ${currentRoll}. No valid moves.`);
+        setTimeout(endTurn, 1500);
+      }
+    }, 400);
+  }
+
+  function hasValidMoves() {
+    let p = players[currentPlayerIdx];
+    for (let i = 0; i < 4; i++) {
+      let pos = tokens[p][i];
+      if (pos === -1 && currentRoll === 6) return true;
+      if (pos >= 0 && pos + currentRoll <= 56) return true;
+    }
+    return false;
+  }
+
+  function highlightValidMoves() {
+    let p = players[currentPlayerIdx];
+    for (let i = 0; i < 4; i++) {
+      let el = document.getElementById(`token-${p}-${i}`);
+      let pos = tokens[p][i];
+      let valid = false;
+      if (pos === -1 && currentRoll === 6) valid = true;
+      if (pos >= 0 && pos + currentRoll <= 56) valid = true;
+      
+      if (valid) el.classList.add('highlight');
+      else el.classList.remove('highlight');
+    }
+  }
+
+  function clearHighlights() {
+    document.querySelectorAll('.token').forEach(el => el.classList.remove('highlight'));
+  }
+
+  async function handleTokenClick(color, tokenIndex) {
+    if (state !== 'MOVING' || color !== players[currentPlayerIdx]) return;
+    
+    let el = document.getElementById(`token-${color}-${tokenIndex}`);
+    if (!el.classList.contains('highlight')) return;
+
+    clearHighlights();
+    state = 'ANIMATING';
+    
+    let pos = tokens[color][tokenIndex];
+    if (pos === -1) {
+      tokens[color][tokenIndex] = 0;
+      extraTurn = true;
+      setMsg("Token placed on board!");
+      renderTokens();
+      setTimeout(endTurn, 600);
+      return;
+    }
+    
+    // Animate step by step
+    for (let i = 0; i < currentRoll; i++) {
+      tokens[color][tokenIndex]++;
+      renderTokens();
+      await new Promise(r => setTimeout(r, 250));
+    }
+    
+    // After moving, check captures & wins
+    let captured = checkCaptures(color, tokenIndex);
+    if (captured || currentRoll === 6 || tokens[color][tokenIndex] === 56) {
+      extraTurn = true;
+    }
+    
+    if (tokens[color][tokenIndex] === 56) {
+       setMsg("Token reached home!");
+       await new Promise(r => setTimeout(r, 800));
+    }
+
+    if (checkWin(color)) {
+       setMsg(`🎉 ${color.toUpperCase()} WINS THE GAME! 🎉`);
+       state = 'GAMEOVER';
+       return;
+    }
+
+    endTurn();
+  }
+
+  function checkCaptures(color, tokenIndex) {
+    let pos = tokens[color][tokenIndex];
+    if (pos > 50) return false; // In home stretch, safe
+    
+    let absPos = (pos + playerConfigs[color].startIdx) % 52;
+    if (safeZones.includes(absPos)) return false; // On a safe star square
+    
+    let captured = false;
+    for (let p of players) {
+      if (p !== color) {
+        for (let i = 0; i < 4; i++) {
+          let opPos = tokens[p][i];
+          if (opPos >= 0 && opPos <= 50) {
+            let opAbsPos = (opPos + playerConfigs[p].startIdx) % 52;
+            if (opAbsPos === absPos) {
+              tokens[p][i] = -1; // Send back to base
+              captured = true;
+            }
+          }
+        }
+      }
+    }
+    if (captured) {
+       setMsg("Token captured! Extra turn!");
+       renderTokens();
+    }
+    return captured;
+  }
+
+  function checkWin(color) {
+    return tokens[color].every(pos => pos === 56);
+  }
+
+  function endTurn() {
+    if (extraTurn) {
+      extraTurn = false;
+      state = 'ROLLING';
+      updateUI();
+    } else {
+      currentPlayerIdx = (currentPlayerIdx + 1) % 4;
+      state = 'ROLLING';
+      consecutiveSixes = 0;
+      updateUI();
+    }
+  }
+
+  // Start
+  newGame();
+
+</script>
+</body>
+</html>
+
+
+
+

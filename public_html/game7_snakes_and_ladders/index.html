@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Snakes and Ladders</title>
+  <style>
+    :root {
+      --bg-color: #2c3e50;
+      --board-size: 600px;
+      --cell-size: 60px;
+      --panel-bg: rgba(255, 255, 255, 0.9);
+    }
+    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    
+    body {
+      background-color: var(--bg-color);
+      background-image: url('assets/background.svg');
+      background-size: cover;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    
+    .game-container {
+      display: flex;
+      flex-direction: row;
+      gap: 20px;
+      padding: 20px;
+      background: rgba(0,0,0,0.5);
+      border-radius: 20px;
+      box-shadow: 0 15px 30px rgba(0,0,0,0.6);
+      max-width: 1000px;
+      width: 100%;
+    }
+    
+    .board-wrapper {
+      position: relative;
+      width: var(--board-size);
+      height: var(--board-size);
+      background-image: url('assets/board.svg');
+      background-size: cover;
+      border: 5px solid #34495e;
+      border-radius: 10px;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+      flex-shrink: 0;
+    }
+
+    .token {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      background-size: cover;
+      transition: all 0.3s ease-in-out;
+      z-index: 10;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+    }
+    .token.active {
+      transform: scale(1.3);
+      z-index: 20;
+    }
+
+    .panel {
+      flex: 1;
+      background: var(--panel-bg);
+      border-radius: 15px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 280px;
+    }
+
+    .logo {
+      width: 100%;
+      height: 60px;
+      background-image: url('assets/logo.svg');
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      margin-bottom: 20px;
+    }
+
+    .settings {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    
+    .settings select, .settings button {
+      padding: 8px 12px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      background: #f8f9fa;
+      transition: all 0.1s ease;
+    }
+    .settings button:hover {
+      background: #e2e6ea;
+      transform: translateY(-1px);
+    }
+    .settings button:active {
+      background: #dae0e5;
+      transform: translateY(1px);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .info-box {
+      width: 100%;
+      background: #ecf0f1;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .info-box h2 {
+      margin-bottom: 10px;
+      color: #2c3e50;
+    }
+
+    .dice-container {
+      width: 100px;
+      height: 100px;
+      margin: 0 auto 20px;
+      background-size: cover;
+      transition: transform 0.3s;
+    }
+
+    .dice-anim {
+      animation: roll 0.5s infinite linear;
+    }
+
+    @keyframes roll {
+      0% { transform: rotate(0deg) scale(1); }
+      50% { transform: rotate(180deg) scale(1.2); }
+      100% { transform: rotate(360deg) scale(1); }
+    }
+
+    .btn {
+      width: 150px;
+      padding: 15px;
+      border: none;
+      border-radius: 25px;
+      font-size: 18px;
+      font-weight: bold;
+      color: white;
+      cursor: pointer;
+      transition: transform 0.1s, filter 0.1s;
+      margin-bottom: 10px;
+    }
+    .btn:active { transform: scale(0.95); filter: brightness(0.9); }
+    .btn-roll { background: #4CAF50; }
+    .btn-roll:disabled { background: #9e9e9e; cursor: not-allowed; }
+    
+    .log-container {
+      flex: 1;
+      width: 100%;
+      background: #fff;
+      border-radius: 5px;
+      border: 1px solid #bdc3c7;
+      overflow-y: auto;
+      padding: 10px;
+      font-size: 13px;
+      color: #333;
+      min-height: 100px;
+    }
+    .log-item { margin-bottom: 5px; padding-bottom: 5px; border-bottom: 1px solid #eee; }
+
+    /* Confetti Overlay */
+    #confetti {
+      position: fixed;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      pointer-events: none;
+      display: none;
+      z-index: 1000;
+    }
+
+    @media (max-width: 900px) {
+      .game-container { flex-direction: column; align-items: center; }
+      :root { --board-size: 90vw; --cell-size: 9vw; }
+      .token { width: 4.2vw; height: 4.2vw; }
+    }
+  </style>
+  <!-- Mobile Touch Support -->
+  <script src="https://bernardo-castilho.github.io/DragDropTouch/DragDropTouch.js"></script>
+  <style>
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas, .board, #chessboard, .board-wrapper {
+      touch-action: none !important;
+    }
+    @media (max-width: 900px) {
+      body {
+        align-items: flex-start !important;
+        padding-top: 10px !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+      }
+      .game-container, .game-wrapper {
+        flex-direction: column !important;
+        width: max-content !important;
+        max-width: none !important;
+        padding: 10px !important;
+        margin: 0 auto !important;
+        align-items: center !important;
+        zoom: 0.8;
+      }
+      .panel, .side-panel {
+        width: 100% !important;
+        max-width: 500px !important;
+        margin-top: 15px !important;
+        flex: none !important;
+      }
+    }
+    @media (max-width: 480px) {
+      .game-container, .game-wrapper {
+        zoom: 0.65;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="game-container">
+    <div class="board-wrapper" id="board">
+      <!-- Tokens injected here -->
+    </div>
+
+    <div class="panel">
+      <div class="logo"></div>
+      
+      <div class="settings">
+        <select id="player-count">
+          <option value="2">2 Players</option>
+          <option value="3">3 Players</option>
+          <option value="4">4 Players</option>
+        </select>
+        <button id="btn-new">New Game</button>
+      </div>
+
+      <div class="info-box" id="info-box">
+        <h2 id="turn-indicator">Player 1's Turn</h2>
+        <div id="dice" class="dice-container" style="background-image: url('assets/dice_1.svg');"></div>
+        <button class="btn btn-roll" id="btn-roll">ROLL DICE</button>
+      </div>
+
+      <div class="log-container" id="log">
+        <div class="log-item">Welcome to Snakes &amp; Ladders!</div>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="confetti"></canvas>
+
+  <script>
+    const boardEl = document.getElementById('board');
+    const diceEl = document.getElementById('dice');
+    const btnRoll = document.getElementById('btn-roll');
+    const btnNew = document.getElementById('btn-new');
+    const turnIndicator = document.getElementById('turn-indicator');
+    const logEl = document.getElementById('log');
+    const playerSelect = document.getElementById('player-count');
+    const confettiCanvas = document.getElementById('confetti');
+
+    const cellSize = window.innerWidth <= 900 ? window.innerWidth * 0.9 / 10 : 60; // Approximate
+    const playerColors = ['red', 'blue', 'green', 'yellow'];
+    const playerNames = ['Red', 'Blue', 'Green', 'Yellow'];
+    const ladders = { 4: 14, 9: 31, 20: 38, 28: 84, 40: 59, 51: 67, 63: 81, 71: 91 };
+    const snakes = { 17: 7, 54: 34, 62: 19, 64: 60, 87: 24, 93: 73, 95: 75, 99: 78 };
+
+    let players = [];
+    let currentPlayerIndex = 0;
+    let isMoving = false;
+
+    // Helper: Cell to pixel coordinate mapping (Boustrophedon)
+    function getCellCoords(cellNum) {
+      if (cellNum < 1) cellNum = 1;
+      if (cellNum > 100) cellNum = 100;
+      
+      const i = cellNum - 1;
+      const row = Math.floor(i / 10);
+      const col = row % 2 === 0 ? (i % 10) : (9 - (i % 10));
+      
+      return { col, row: 9 - row };
+    }
+
+    function updateTokenPosition(playerIndex, cellNum) {
+      const coords = getCellCoords(cellNum);
+      const token = document.getElementById(`token-${playerIndex}`);
+      if (token) {
+        // Offset tokens into a neat 2x2 grid within the 10%x10% cell
+        const offsetX = playerIndex % 2 === 0 ? 1 : 5; 
+        const offsetY = playerIndex < 2 ? 1 : 5;
+        token.style.left = `calc(${coords.col * 10}% + ${offsetX}%)`;
+        token.style.top = `calc(${coords.row * 10}% + ${offsetY}%)`;
+      }
+    }
+
+    function logMessage(msg) {
+      const div = document.createElement('div');
+      div.className = 'log-item';
+      div.innerHTML = `<strong>${new Date().toLocaleTimeString().slice(0,5)}:</strong> ${msg}`;
+      logEl.insertBefore(div, logEl.firstChild);
+    }
+
+    function initGame() {
+      const numPlayers = parseInt(playerSelect.value);
+      players = [];
+      boardEl.innerHTML = '';
+      logEl.innerHTML = '';
+      logMessage('Game Started!');
+      isMoving = false;
+      confettiCanvas.style.display = 'none';
+
+      for (let i = 0; i < numPlayers; i++) {
+        players.push({ id: i, name: playerNames[i], color: playerColors[i], pos: 1 });
+        
+        const token = document.createElement('div');
+        token.className = 'token';
+        token.id = `token-${i}`;
+        token.style.backgroundImage = `url('assets/${playerColors[i]}_token.svg')`;
+        boardEl.appendChild(token);
+        updateTokenPosition(i, 1);
+      }
+      
+      currentPlayerIndex = 0;
+      updateUI();
+    }
+
+    function updateUI() {
+      turnIndicator.innerText = `${players[currentPlayerIndex].name}'s Turn`;
+      turnIndicator.style.color = players[currentPlayerIndex].color === 'yellow' ? '#d4ac0d' : players[currentPlayerIndex].color;
+      
+      // Update token active states
+      players.forEach(p => {
+        const token = document.getElementById(`token-${p.id}`);
+        if (p.id === currentPlayerIndex) token.classList.add('active');
+        else token.classList.remove('active');
+      });
+
+      btnRoll.disabled = isMoving;
+    }
+
+    btnRoll.addEventListener('click', rollDice);
+    btnNew.addEventListener('click', initGame);
+
+    async function rollDice() {
+      if (isMoving) return;
+      isMoving = true;
+      btnRoll.disabled = true;
+
+      // Dice animation
+      diceEl.classList.add('dice-anim');
+      
+      await new Promise(r => setTimeout(r, 600)); // roll duration
+      diceEl.classList.remove('dice-anim');
+      
+      const roll = Math.floor(Math.random() * 6) + 1;
+      diceEl.style.backgroundImage = `url('assets/dice_${roll}.svg')`;
+      
+      logMessage(`<span style="color:${players[currentPlayerIndex].color}"><strong>${players[currentPlayerIndex].name}</strong></span> rolled a <strong>${roll}</strong>`);
+      
+      await movePlayer(roll);
+    }
+
+    async function movePlayer(steps) {
+      const p = players[currentPlayerIndex];
+      const targetPos = p.pos + steps;
+
+      if (targetPos > 100) {
+        logMessage(`${p.name} needs exact roll to win. Stays at ${p.pos}.`);
+      } else {
+        // Move one square at a time
+        for (let i = 0; i < steps; i++) {
+          p.pos++;
+          updateTokenPosition(p.id, p.pos);
+          await new Promise(r => setTimeout(r, 300)); // wait for css transition
+        }
+
+        // Check Snakes / Ladders
+        if (ladders[p.pos]) {
+          logMessage(`${p.name} found a Ladder! Climbing to ${ladders[p.pos]}.`);
+          p.pos = ladders[p.pos];
+          updateTokenPosition(p.id, p.pos);
+          await new Promise(r => setTimeout(r, 600));
+        } else if (snakes[p.pos]) {
+          logMessage(`Oh no! ${p.name} was bitten by a snake! Sliding to ${snakes[p.pos]}.`);
+          p.pos = snakes[p.pos];
+          updateTokenPosition(p.id, p.pos);
+          await new Promise(r => setTimeout(r, 600));
+        }
+      }
+
+      if (p.pos === 100) {
+        logMessage(`🏆 <strong>${p.name} WINS THE GAME!</strong>`);
+        turnIndicator.innerText = `${p.name} Wins!`;
+        startConfetti();
+        return; // Ends game, don't pass turn
+      }
+
+      currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+      isMoving = false;
+      updateUI();
+    }
+
+    // --- Simple Confetti Implementation ---
+    function startConfetti() {
+      confettiCanvas.style.display = 'block';
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      const ctx = confettiCanvas.getContext('2d');
+      const pieces = [];
+      const colors = ['#f44336', '#e91e63', '#9c27b0', '#673ab7', '#3f51b5', '#2196f3', '#03a9f4', '#00bcd4', '#009688', '#4CAF50', '#8BC34A', '#CDDC39', '#FFEB3B', '#FFC107', '#FF9800', '#FF5722'];
+      
+      for(let i=0; i<150; i++) {
+        pieces.push({
+          x: Math.random() * window.innerWidth,
+          y: Math.random() * window.innerHeight - window.innerHeight,
+          w: Math.random() * 10 + 5,
+          h: Math.random() * 5 + 5,
+          c: colors[Math.floor(Math.random() * colors.length)],
+          dy: Math.random() * 3 + 2,
+          dx: Math.random() * 2 - 1,
+          rot: Math.random() * 360,
+          dRot: Math.random() * 5 - 2.5
+        });
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        pieces.forEach(p => {
+          p.y += p.dy;
+          p.x += p.dx;
+          p.rot += p.dRot;
+          if (p.y > window.innerHeight) p.y = -20;
+          
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot * Math.PI/180);
+          ctx.fillStyle = p.c;
+          ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+          ctx.restore();
+        });
+        if (confettiCanvas.style.display === 'block') requestAnimationFrame(render);
+      }
+      render();
+    }
+
+    // Initial setup
+    initGame();
+
+    window.addEventListener('resize', () => {
+      // Refresh positions on resize to maintain correct percentages
+      players.forEach(p => updateTokenPosition(p.id, p.pos));
+    });
+  </script>
+</body>
+</html>
+
+
+
+

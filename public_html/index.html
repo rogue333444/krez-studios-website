@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KREZ STUDIO | Interactive Media</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="top-banner">"My idea speaks. Not my identity."</div>
+
+    <nav>
+        <div class="logo-container">
+            <a href="index.html" class="nav-logo-text">KREZ STUDIO</a>
+        </div>
+        <div class="nav-links">
+            <a href="index.html" class="nav-link">Home</a>
+            <a href="index.html#games-container" class="nav-link">Archive</a>
+            <a href="vision.html" class="nav-link">Vision</a>
+            <a href="about.html" class="nav-link">About</a>
+            <a href="index.html#games-container" class="nav-link" id="nav-search-link">Search</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        
+        <div class="hero">
+            <img src="bg%20logo.png" alt="Krez Studio Vision" class="splash-graphic">
+            
+            <p class="hero-desc">Krez Studios is an <span class="highlight">independent software initiative</span> founded and managed entirely by <span class="highlight">Kevin (Krez)</span>. <br><br>My purpose isn't simply to create games. My mission is to <span class="highlight">build software that respects people</span>. <br><br>I believe technology should <span class="highlight">serve its users</span>—not <span class="highlight">exploit</span> them.</p>
+            <h1>AD-FREE.<br><span>SUBSCRIPTION-FREE.</span><br>ZERO TRACKING.</h1>
+            <div class="vision-signoff" style="margin-top: 30px; text-align: center; border-top: none; padding-top: 0;">
+                <div class="vision-quote">"My idea speaks. Not my identity."</div>
+                <div class="vision-author">— Kevin (Krez)</div>
+            </div>
+            
+        </div>
+
+        <div class="search-wrapper">
+            <input type="text" id="main-search-box" class="search-input-main" placeholder="> SEARCH ARCHIVE...">
+        </div>
+
+        <div class="grid" id="games-container">
+            <!-- Tiles injected via JS -->
+        </div>
+        <div id="no-results" class="no-results">SYSTEM ERROR: NO GAMES FOUND</div>
+
+
+
+    </div>
+
+    <footer>
+        © KREZ STUDIO. <span class="slogan">"My idea speaks. Not my identity."</span>
+    </footer>
+
+    <script>
+        const games = [
+            { id: "game1_chess", title: "Chess", icon: "♟️", category: "Strategy", players: "2", diff: "5", desc: "The world's most famous strategy game where every move matters." },
+            { id: "game2_xiangqi", title: "Xiangqi", icon: "🀄", category: "Strategy", players: "2", diff: "5", desc: "An ancient eastern strategy game of tactical positioning." },
+            { id: "game3_ludo", title: "Ludo", icon: "🎲", category: "Board", players: "1-4", diff: "2", desc: "A classic family board game of luck, strategy, and racing." },
+            { id: "game4_tetris", title: "Tetris", icon: "🧱", category: "Puzzle", players: "1", diff: "4", desc: "The legendary block-stacking puzzle game of speed." },
+            { id: "game5_sudoku", title: "Sudoku", icon: "🔢", category: "Puzzle", players: "1", diff: "3", desc: "A relaxing yet challenging logic-based number placement puzzle." },
+            { id: "game6_minesweeper", title: "Minesweeper", icon: "💣", category: "Logic", players: "1", diff: "4", desc: "Navigate the grid carefully to clear safely without detonating mines." },
+            { id: "game7_snakes_and_ladders", title: "Snakes & Ladders", icon: "🐍", category: "Board", players: "1-4", diff: "1", desc: "A pure game of chance racing up ladders and sliding down snakes." },
+            { id: "game8_pacman", title: "Pac-Man", icon: "🟡", category: "Arcade", players: "1", diff: "4", desc: "Chomp dots and evade ghosts in this timeless arcade maze chase." },
+            { id: "game9_carrom", title: "Carrom", icon: "🎱", category: "Tabletop", players: "2-4", diff: "3", desc: "A strike-and-pocket tabletop game combining pool and shuffleboard." },
+            { id: "game10_mahjong", title: "Mahjong", icon: "🀄", category: "Puzzle", players: "1", diff: "3", desc: "Match beautiful tiles to clear the board in this relaxing solitaire." },
+            { id: "game11_tic_tac_toe", title: "Tic-Tac-Toe", icon: "❌", category: "Logic", players: "1-2", diff: "1", desc: "The classic paper-and-pencil game of Xs and Os." },
+            { id: "game12_snake", title: "Snake", icon: "🟩", category: "Arcade", players: "1", diff: "3", desc: "Grow as long as possible without biting yourself or hitting walls." },
+            { id: "game13_pong", title: "Pong", icon: "🏓", category: "Arcade", players: "1-2", diff: "2", desc: "The digital table tennis classic that started the arcade revolution." }
+        ];
+
+        const container = document.getElementById('games-container');
+        const mainSearchBox = document.getElementById('main-search-box');
+        const navSearchLink = document.getElementById('nav-search-link');
+        const noResults = document.getElementById('no-results');
+
+        function renderGames(filterText = "") {
+            container.innerHTML = "";
+            const lowerFilter = filterText.toLowerCase();
+            
+            const filtered = games.filter(g => 
+                g.title.toLowerCase().includes(lowerFilter) || 
+                g.category.toLowerCase().includes(lowerFilter)
+            );
+
+            if (filtered.length === 0) {
+                noResults.style.display = 'block';
+            } else {
+                noResults.style.display = 'none';
+                filtered.forEach((game, index) => {
+                    const stars = '★'.repeat(game.diff) + '☆'.repeat(5 - game.diff);
+                    
+                    // Artificial variable height generation for masonry look
+                    const dynamicPadding = 60 + (index % 3) * 30;
+                    
+                    const tile = document.createElement('div');
+                    tile.className = 'tile';
+                    tile.style.padding = `${dynamicPadding}px 20px`;
+                    
+                    tile.innerHTML = `
+                        <div class="tile-icon">${game.icon}</div>
+                        <div class="tile-title">${game.title}</div>
+                        
+                        <div class="tile-details">
+                            <div class="tile-hover-title">${game.title}</div>
+                            <div class="tile-meta-container">
+                                <div class="tile-meta">
+                                    <span>[${game.category}]</span>
+                                    <span style="color:var(--accent-gold)">${stars}</span>
+                                </div>
+                                <div class="tile-desc">${game.desc}</div>
+                                <a href="${game.id}/index.html" class="play-btn">Launch Game</a>
+                            </div>
+                        </div>
+                    `;
+                    container.appendChild(tile);
+                });
+            }
+        }
+
+        // Initial Render
+        renderGames();
+
+        // Search Events
+        if (navSearchLink) {
+            navSearchLink.addEventListener('click', (e) => {
+                if (mainSearchBox) {
+                    mainSearchBox.focus();
+                }
+            });
+        }
+        
+        if (mainSearchBox) {
+            mainSearchBox.addEventListener('input', (e) => {
+                renderGames(e.target.value);
+            });
+        }
+    </script>
+</body>
+</html>
+

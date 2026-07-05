@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mahjong Solitaire</title>
+  <style>
+    :root {
+      --bg-dark: #1a252f;
+      --bg-panel: #2c3e50;
+      --text-main: #ecf0f1;
+      --accent: #f1c40f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background-image: url('assets/table.svg');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 20px;
+      min-height: 100vh;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow-x: hidden;
+      overflow-y: auto;
+      color: var(--text-main);
+    }
+    .game-wrapper {
+      margin: auto;
+      display: flex; flex-direction: column; gap: 20px;
+      background: rgba(0,0,0,0.6); padding: 20px; border-radius: 12px;
+      max-width: 900px; width: 100%; align-items: center;
+    }
+    .canvas-container { position: relative; width: 100%; display: flex; justify-content: center; }
+    canvas {
+      display: block;
+      background: rgba(0,0,0,0.3);
+      border-radius: 8px;
+      cursor: pointer;
+      max-width: 100%;
+      height: auto;
+    }
+    .panel {
+      background: #2C3E50; border-radius: 8px; padding: 20px; width: 100%; box-sizing: border-box;
+      display: flex; flex-direction: column; gap: 20px; color: #FFF;
+    }
+    .header h1 { margin: 0; font-size: 28px; color: #F1C40F; text-align: center; font-weight: 800; letter-spacing: 2px; }
+    .header p { margin: 5px 0 0; font-size: 14px; text-align: center; color: #BDC3C7; letter-spacing: 1px; }
+    
+    .stats { 
+      display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; 
+      background: rgba(0,0,0,0.2); padding: 15px; border-radius: 6px; 
+    }
+    .stat-row { display: flex; gap: 10px; font-size: 16px; font-weight: 500; }
+    .stat-val { color: #F1C40F; font-weight: 700; }
+    
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    .btn {
+      padding: 15px 20px; border: none; border-radius: 6px; font-size: 14px; font-weight: 700;
+      cursor: pointer; transition: transform 0.1s, opacity 0.2s; color: #FFF; text-transform: uppercase;
+      flex: 1 1 auto; text-align: center; min-width: 120px;
+    }
+    .btn:hover { opacity: 0.9; }
+    .btn:active { transform: scale(0.98); }
+    .btn-hint { background: #8E44AD; }
+    .btn-undo { background: #2980B9; }
+    .btn-shuffle { background: #34495E; }
+    .btn-pause { background: #34495E; }
+    .btn-new { background: #27AE60; }
+    
+    .overlay {
+      position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.8); border-radius: 8px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10;
+    }
+    .overlay h2 { font-size: 48px; color: #F1C40F; margin: 0 0 10px; text-shadow: 0 4px 10px rgba(0,0,0,0.5); text-align: center; }
+    .overlay p { font-size: 20px; color: #FFF; margin: 0 0 30px; text-align: center; }
+    .overlay .btn { padding: 15px 40px; font-size: 20px; flex: 0 1 auto; }
+    .hidden { display: none !important; }
+  </style>
+  <!-- Mobile Touch Support -->
+  <script src="https://bernardo-castilho.github.io/DragDropTouch/DragDropTouch.js"></script>
+  <style>
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas, .board, #chessboard, .board-wrapper {
+      touch-action: none !important;
+    }
+    @media (max-width: 900px) {
+      body {
+        align-items: flex-start !important;
+        padding-top: 10px !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+      }
+      .game-container, .game-wrapper {
+        flex-direction: column !important;
+        width: max-content !important;
+        max-width: none !important;
+        padding: 10px !important;
+        margin: 0 auto !important;
+        align-items: center !important;
+        zoom: 0.8;
+      }
+      .panel, .side-panel {
+        width: 100% !important;
+        max-width: 500px !important;
+        margin-top: 15px !important;
+        flex: none !important;
+      }
+    }
+    @media (max-width: 480px) {
+      .game-container, .game-wrapper {
+        zoom: 0.65;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrapper">
+    <div class="canvas-container">
+      <canvas id="gameCanvas" width="800" height="600"></canvas>
+      <div id="overlay" class="overlay hidden">
+        <h2 id="overlay-title">GAME OVER</h2>
+        <p id="overlay-desc">No more moves available.</p>
+        <button class="btn btn-new" onclick="initGame()">Play Again</button>
+      </div>
+    </div>
+    
+    <div class="panel">
+      <div class="header">
+        <h1>MAHJONG</h1>
+        <p>SOLITAIRE</p>
+      </div>
+      <div class="stats">
+        <div class="stat-row"><span>Time:</span> <span id="val-time" class="stat-val">00:00</span></div>
+        <div class="stat-row"><span>Score:</span> <span id="val-score" class="stat-val">0</span></div>
+        <div class="stat-row"><span>Tiles:</span> <span id="val-tiles" class="stat-val">144</span></div>
+        <div class="stat-row"><span>Matches:</span> <span id="val-matches" class="stat-val">0</span></div>
+      </div>
+      <div class="controls">
+        <button class="btn btn-hint" id="btn-hint">HINT</button>
+        <button class="btn btn-undo" id="btn-undo">UNDO</button>
+        <button class="btn btn-shuffle" id="btn-shuffle">SHUFFLE</button>
+        <button class="btn btn-pause" id="btn-pause">PAUSE</button>
+        <button class="btn btn-new" onclick="initGame()">NEW GAME</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/**
+ * MAHJONG SOLITAIRE ENGINE
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const TW = 45, TH = 60, DEPTH = 6;
+const H_STEP = TW / 2;
+const V_STEP = TH / 2;
+
+// Asset Loading
+const images = {};
+let assetsLoaded = 0;
+const tileTypes = [];
+['bamboo', 'character', 'circle'].forEach(suit => {
+  for (let i = 1; i <= 9; i++) tileTypes.push(`${suit}_${i}`);
+});
+['east', 'south', 'west', 'north'].push(...['red', 'green', 'white'].map(c => `${c}_dragon`));
+['east', 'south', 'west', 'north', 'red_dragon', 'green_dragon', 'white_dragon'].forEach(w => tileTypes.push(w));
+for (let i = 1; i <= 4; i++) { tileTypes.push(`season_${i}`); tileTypes.push(`flower_${i}`); }
+
+function loadAssets(callback) {
+  tileTypes.forEach(name => {
+    const img = new Image();
+    img.src = `assets/tile_${name}.svg`;
+    img.onload = () => {
+      images[name] = img;
+      assetsLoaded++;
+      if (assetsLoaded === tileTypes.length) callback();
+    };
+  });
+}
+
+// Turtle Layout (z, y, x in half-steps)
+const layoutCoords = [];
+// Layer 0
+const r0_x = [2,4,6,8,10,12,14,16,18,20,22,24];
+const r1_x = [6,8,10,12,14,16,18,20];
+const r2_x = [4,6,8,10,12,14,16,18,20,22];
+const l0_rows = [r0_x, r1_x, r2_x, r0_x, r0_x, r2_x, r1_x, r0_x];
+l0_rows.forEach((xs, i) => {
+  xs.forEach(x => layoutCoords.push([0, i * 2, x]));
+});
+// Wings
+layoutCoords.push([0, 7, 0], [0, 7, 26], [0, 7, 28]);
+
+// Layer 1
+for (let y = 2; y <= 12; y += 2) {
+  for (let x = 8; x <= 18; x += 2) layoutCoords.push([1, y, x]);
+}
+// Layer 2
+for (let y = 4; y <= 10; y += 2) {
+  for (let x = 10; x <= 16; x += 2) layoutCoords.push([2, y, x]);
+}
+// Layer 3
+for (let y = 6; y <= 8; y += 2) {
+  for (let x = 12; x <= 14; x += 2) layoutCoords.push([3, y, x]);
+}
+// Layer 4
+layoutCoords.push([4, 7, 13]);
+
+// Generate Full Deck
+function createDeck() {
+  const deck = [];
+  ['bamboo', 'character', 'circle'].forEach(suit => {
+    for (let i = 1; i <= 9; i++) {
+      for (let c = 0; c < 4; c++) deck.push(`${suit}_${i}`);
+    }
+  });
+  ['east', 'south', 'west', 'north', 'red_dragon', 'green_dragon', 'white_dragon'].forEach(w => {
+    for (let c = 0; c < 4; c++) deck.push(w);
+  });
+  for (let i = 1; i <= 4; i++) { deck.push(`season_${i}`); deck.push(`flower_${i}`); }
+  return deck;
+}
+
+// State
+let board = []; // Array of {z, y, x, type, id, state: 'active'|'matched'}
+let selectedId = -1;
+let hintIds = [];
+let undoStack = [];
+let timer = 0;
+let score = 0;
+let isPaused = false;
+let isGameOver = false;
+let gameInterval;
+
+function shuffleArray(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+function initGame() {
+  document.getElementById('overlay').classList.add('hidden');
+  let deck = createDeck();
+  shuffleArray(deck);
+  
+  board = layoutCoords.map((coord, i) => ({
+    id: i, z: coord[0], y: coord[1], x: coord[2],
+    type: deck[i], state: 'active'
+  }));
+
+  // Sort board for correct isometric rendering order
+  board.sort((a, b) => {
+    if (a.z !== b.z) return a.z - b.z; // Bottom to top
+    if (a.y !== b.y) return a.y - b.y; // Back to front
+    return a.x - b.x; // Left to right
+  });
+
+  selectedId = -1;
+  hintIds = [];
+  undoStack = [];
+  timer = 0;
+  score = 0;
+  isPaused = false;
+  isGameOver = false;
+  
+  if (gameInterval) clearInterval(gameInterval);
+  gameInterval = setInterval(() => {
+    if (!isPaused && !isGameOver) {
+      timer++;
+      updateUI();
+    }
+  }, 1000);
+  
+  updateUI();
+  draw();
+  checkGameState();
+}
+
+function getActiveTiles() {
+  return board.filter(t => t.state === 'active');
+}
+
+function isFree(tileId) {
+  const t = board.find(b => b.id === tileId);
+  if (!t || t.state !== 'active') return false;
+  
+  const active = getActiveTiles();
+  
+  // Check Top (any z > t.z, intersects 2x2 grid)
+  const blockedTop = active.some(other => 
+    other.z > t.z &&
+    other.x < t.x + 2 && other.x + 2 > t.x &&
+    other.y < t.y + 2 && other.y + 2 > t.y
+  );
+  if (blockedTop) return false;
+  
+  // Check Left and Right (same z, same y intersection, x touches)
+  const blockedLeft = active.some(other => 
+    other.z === t.z &&
+    other.y < t.y + 2 && other.y + 2 > t.y &&
+    other.x === t.x - 2
+  );
+  const blockedRight = active.some(other => 
+    other.z === t.z &&
+    other.y < t.y + 2 && other.y + 2 > t.y &&
+    other.x === t.x + 2
+  );
+  
+  return !(blockedLeft && blockedRight);
+}
+
+const OFFSET_X = 50, OFFSET_Y = 40;
+
+function getScreenCoords(t) {
+  const sx = OFFSET_X + (t.x * H_STEP) - (t.z * DEPTH);
+  const sy = OFFSET_Y + (t.y * V_STEP) - (t.z * DEPTH);
+  return { sx, sy };
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  const active = getActiveTiles();
+  
+  active.forEach(t => {
+    const { sx, sy } = getScreenCoords(t);
+    const free = isFree(t.id);
+    const selected = t.id === selectedId;
+    const isHint = hintIds.includes(t.id);
+    
+    ctx.drawImage(images[t.type], sx, sy, TW + DEPTH, TH + DEPTH);
+    
+    if (selected) {
+      ctx.fillStyle = 'rgba(241, 196, 15, 0.4)';
+      ctx.fillRect(sx, sy, TW, TH);
+      ctx.strokeStyle = '#F1C40F';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(sx, sy, TW, TH);
+    } else if (isHint) {
+      ctx.fillStyle = 'rgba(142, 68, 173, 0.4)';
+      ctx.fillRect(sx, sy, TW, TH);
+    }
+  });
+}
+
+function isMatch(t1, t2) {
+  if (!t1 || !t2) return false;
+  if (t1.type === t2.type) return true;
+  if (t1.type.startsWith('season') && t2.type.startsWith('season')) return true;
+  if (t1.type.startsWith('flower') && t2.type.startsWith('flower')) return true;
+  return false;
+}
+
+function getAvailableMatches() {
+  const freeTiles = getActiveTiles().filter(t => isFree(t.id));
+  const matches = [];
+  for (let i = 0; i < freeTiles.length; i++) {
+    for (let j = i + 1; j < freeTiles.length; j++) {
+      if (isMatch(freeTiles[i], freeTiles[j])) {
+        matches.push([freeTiles[i].id, freeTiles[j].id]);
+      }
+    }
+  }
+  return matches;
+}
+
+function checkGameState() {
+  const active = getActiveTiles();
+  if (active.length === 0) {
+    isGameOver = true;
+    document.getElementById('overlay-title').innerText = "YOU WIN!";
+    document.getElementById('overlay-desc').innerText = `Time: ${formatTime(timer)} | Score: ${score}`;
+    document.getElementById('overlay').classList.remove('hidden');
+    return;
+  }
+  
+  const matches = getAvailableMatches();
+  document.getElementById('val-matches').innerText = matches.length;
+  
+  if (matches.length === 0) {
+    isGameOver = true;
+    document.getElementById('overlay-title').innerText = "NO MOVES";
+    document.getElementById('overlay-desc').innerText = "Shuffle or Undo to continue.";
+    document.getElementById('overlay').classList.remove('hidden');
+  }
+}
+
+function handleMatch(id1, id2) {
+  const t1 = board.find(b => b.id === id1);
+  const t2 = board.find(b => b.id === id2);
+  t1.state = 'matched';
+  t2.state = 'matched';
+  undoStack.push([id1, id2]);
+  score += 100;
+  selectedId = -1;
+  hintIds = [];
+  updateUI();
+  checkGameState();
+  draw();
+}
+
+// Click Handling
+canvas.addEventListener('click', (e) => {
+  if (isPaused || isGameOver) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+  
+  // Traverse backwards (top-most z first)
+  const active = getActiveTiles();
+  let clickedId = -1;
+  for (let i = active.length - 1; i >= 0; i--) {
+    const t = active[i];
+    const { sx, sy } = getScreenCoords(t);
+    // Check if within main top face
+    if (mx >= sx && mx <= sx + TW && my >= sy && my <= sy + TH) {
+      clickedId = t.id;
+      break;
+    }
+  }
+  
+  if (clickedId !== -1) {
+    if (isFree(clickedId)) {
+      if (selectedId === clickedId) {
+        selectedId = -1; // deselect
+      } else if (selectedId !== -1) {
+        const t1 = board.find(b => b.id === selectedId);
+        const t2 = board.find(b => b.id === clickedId);
+        if (isMatch(t1, t2)) {
+          handleMatch(selectedId, clickedId);
+          return;
+        } else {
+          selectedId = clickedId; // select new
+        }
+      } else {
+        selectedId = clickedId;
+      }
+      hintIds = []; // clear hints on valid click
+      draw();
+    }
+  } else {
+    selectedId = -1;
+    draw();
+  }
+});
+
+// UI Actions
+document.getElementById('btn-hint').addEventListener('click', () => {
+  if (isPaused || isGameOver) return;
+  const matches = getAvailableMatches();
+  if (matches.length > 0) {
+    hintIds = matches[0];
+    score = Math.max(0, score - 50); // penalty
+    updateUI();
+    draw();
+  }
+});
+
+document.getElementById('btn-undo').addEventListener('click', () => {
+  if (undoStack.length === 0 || isPaused) return;
+  const [id1, id2] = undoStack.pop();
+  board.find(b => b.id === id1).state = 'active';
+  board.find(b => b.id === id2).state = 'active';
+  score = Math.max(0, score - 150); // penalty
+  selectedId = -1;
+  hintIds = [];
+  isGameOver = false;
+  document.getElementById('overlay').classList.add('hidden');
+  updateUI();
+  checkGameState();
+  draw();
+});
+
+document.getElementById('btn-shuffle').addEventListener('click', () => {
+  if (isPaused || isGameOver) return;
+  const active = getActiveTiles();
+  const types = active.map(t => t.type);
+  shuffleArray(types);
+  active.forEach((t, i) => t.type = types[i]);
+  hintIds = [];
+  selectedId = -1;
+  score = Math.max(0, score - 200);
+  updateUI();
+  checkGameState();
+  draw();
+});
+
+document.getElementById('btn-pause').addEventListener('click', (e) => {
+  isPaused = !isPaused;
+  e.target.innerText = isPaused ? "RESUME" : "PAUSE";
+});
+
+function formatTime(s) {
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+}
+
+function updateUI() {
+  document.getElementById('val-time').innerText = formatTime(timer);
+  document.getElementById('val-score').innerText = score;
+  document.getElementById('val-tiles').innerText = getActiveTiles().length;
+}
+
+// Boot
+loadAssets(() => {
+  initGame();
+});
+
+</script>
+</body>
+</html>
+
+
+
+

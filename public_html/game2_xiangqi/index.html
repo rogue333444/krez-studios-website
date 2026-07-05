@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2D Xiangqi Game</title>
+  <script src="https://cdn.jsdelivr.net/gh/lengyanyu258/xiangqi.js@master/xiangqi.js"></script>
+  <style>
+    :root {
+      --primary: #c92a2a;
+      --bg: #f8f9fa;
+      --panel-bg: #ffffff;
+      --text: #212529;
+      --border: #dee2e6;
+      --highlight: rgba(255, 212, 59, 0.6);
+      --move-highlight: rgba(130, 201, 30, 0.6);
+      --check-highlight: rgba(250, 82, 82, 0.6);
+    }
+    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 1rem;
+    }
+    
+    .game-container {
+      display: flex;
+      flex-direction: row;
+      gap: 2rem;
+      background: var(--panel-bg);
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+      max-width: 1200px;
+      width: 100%;
+    }
+    
+    @media (max-width: 768px) {
+      .game-container {
+        flex-direction: column;
+        padding: 1rem;
+      }
+    }
+    
+    /* Board Area */
+    .board-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 500px;
+      margin: 0 auto;
+      aspect-ratio: 9 / 10;
+      background-image: url('./assets/board.svg');
+      background-size: 100% 100%;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+    
+    /* The interactive grid overlaying the intersections */
+    .board-grid {
+      position: absolute;
+      top: 4.5%; /* Adjust based on board image padding */
+      left: 5%;
+      width: 90%;
+      height: 91%;
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      grid-template-rows: repeat(10, 1fr);
+      z-index: 10;
+    }
+    
+    .intersection {
+      position: relative;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .piece {
+      width: 85%;
+      height: 85%;
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      cursor: grab;
+      z-index: 20;
+      transition: transform 0.2s;
+      filter: drop-shadow(0 4px 4px rgba(0,0,0,0.4));
+    }
+    
+    .piece:active {
+      cursor: grabbing;
+      transform: scale(1.15);
+    }
+    
+    .piece.dragging {
+      opacity: 0.8;
+      z-index: 100;
+    }
+    
+    /* Highlights */
+    .highlight-selected {
+      position: absolute;
+      width: 90%;
+      height: 90%;
+      border-radius: 50%;
+      background-color: var(--highlight);
+      z-index: 5;
+    }
+    
+    .highlight-move {
+      position: absolute;
+      width: 30%;
+      height: 30%;
+      border-radius: 50%;
+      background-color: var(--move-highlight);
+      z-index: 5;
+      cursor: pointer;
+    }
+    
+    .highlight-check {
+      position: absolute;
+      width: 90%;
+      height: 90%;
+      border-radius: 50%;
+      background-color: var(--check-highlight);
+      z-index: 5;
+      animation: pulse 1s infinite;
+    }
+    
+    @keyframes pulse {
+      0% { transform: scale(1); opacity: 0.8; }
+      50% { transform: scale(1.1); opacity: 0.4; }
+      100% { transform: scale(1); opacity: 0.8; }
+    }
+    
+    /* Side Panel */
+    .side-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      min-width: 250px;
+    }
+    
+    .status-box {
+      padding: 1.5rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      text-align: center;
+    }
+    
+    .status-box h2 {
+      color: var(--primary);
+      margin-bottom: 0.5rem;
+      font-size: 1.8rem;
+    }
+    
+    .status-box p {
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+    
+    .controls {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    
+    button {
+      flex: 1;
+      padding: 0.75rem 1rem;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .btn-primary {
+      background-color: var(--primary);
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      background-color: #b02323;
+    }
+    
+    .btn-secondary {
+      background-color: #e9ecef;
+      color: var(--text);
+    }
+    
+    .btn-secondary:hover {
+      background-color: #ced4da;
+    }
+    
+    .history-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      max-height: 400px;
+    }
+    
+    .history-header {
+      background: var(--bg);
+      padding: 0.75rem;
+      font-weight: bold;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+    }
+    
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.5rem;
+      list-style: none;
+    }
+    
+    .history-list li {
+      padding: 0.4rem;
+      border-bottom: 1px solid #f1f3f5;
+      display: flex;
+      justify-content: space-between;
+    }
+    
+    .history-list li:nth-child(even) {
+      background-color: #f8f9fa;
+    }
+    
+  </style>
+  <!-- Mobile Touch Support -->
+  <script src="https://bernardo-castilho.github.io/DragDropTouch/DragDropTouch.js"></script>
+  <style>
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas, .board, #chessboard, .board-wrapper {
+      touch-action: none !important;
+    }
+    @media (max-width: 900px) {
+      body {
+        align-items: flex-start !important;
+        padding-top: 10px !important;
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+      }
+      .game-container, .game-wrapper {
+        flex-direction: column !important;
+        width: 100% !important;
+        max-width: none !important;
+        padding: 10px !important;
+        margin: 0 auto !important;
+        align-items: center !important;
+      }
+      .board-wrapper {
+        max-width: 100% !important;
+      }
+      .panel, .side-panel {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin-top: 15px !important;
+        flex: none !important;
+      }
+      .history-panel {
+        max-height: 200px !important;
+      }
+    }
+    @media (max-width: 480px) {
+      .game-container, .game-wrapper {
+        padding: 5px !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="game-container">
+    <div class="board-wrapper" id="board-wrapper">
+      <div class="board-grid" id="board-grid">
+        <!-- 90 Intersections will be generated here -->
+      </div>
+    </div>
+    
+    <div class="side-panel">
+      <div class="status-box">
+        <h2>Xiangqi</h2>
+        <p id="game-status">Red to move</p>
+      </div>
+      
+      <div class="controls">
+        <button class="btn-primary" id="btn-new">New Game</button>
+        <button class="btn-secondary" id="btn-undo">Undo Move</button>
+        <button class="btn-secondary" id="btn-flip">Flip Board</button>
+      </div>
+      
+      <div class="history-panel">
+        <div class="history-header">Move History</div>
+        <ul class="history-list" id="move-history">
+          <!-- Moves go here -->
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Ensure xiangqi.js is loaded
+    window.onload = () => {
+      try {
+        if (typeof Xiangqi === 'undefined') {
+           // Attempt to find it in window if const didn't leak, though it should
+           if (window.Xiangqi) {
+               // fine
+           } else {
+               throw new Error("Xiangqi is undefined. The CDN script may have failed to load or parse.");
+           }
+        }
+        initGame();
+      } catch (e) {
+        document.getElementById('game-status').innerText = "Error: " + e.message;
+        alert("Initialization Error: " + e.message + "\n\nStack: " + e.stack);
+      }
+    };
+
+    let game;
+    let boardGrid = document.getElementById('board-grid');
+    let statusEl = document.getElementById('game-status');
+    let historyEl = document.getElementById('move-history');
+    let isFlipped = false;
+    
+    let selectedSquare = null;
+    let validMoves = [];
+
+    // Map logic representation (r, n, b, a, k, c, p) to our asset filenames
+    const pieceImages = {
+      'w': { 
+        'k': 'red_king.svg', 'a': 'red_advisor.svg', 'b': 'red_elephant.svg',
+        'n': 'red_horse.svg', 'r': 'red_chariot.svg', 'c': 'red_cannon.svg', 'p': 'red_soldier.svg'
+      },
+      'r': { 
+        'k': 'red_king.svg', 'a': 'red_advisor.svg', 'b': 'red_elephant.svg',
+        'n': 'red_horse.svg', 'r': 'red_chariot.svg', 'c': 'red_cannon.svg', 'p': 'red_soldier.svg'
+      },
+      'b': { 
+        'k': 'black_king.svg', 'a': 'black_advisor.svg', 'b': 'black_elephant.svg',
+        'n': 'black_horse.svg', 'r': 'black_chariot.svg', 'c': 'black_cannon.svg', 'p': 'black_soldier.svg'
+      }
+    };
+
+    // Columns: a-i (9), Rows: 0-9 (10)
+    const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+    const ranks = ['9', '8', '7', '6', '5', '4', '3', '2', '1', '0'];
+
+    function initGame() {
+      game = new Xiangqi();
+      setupBoardGrid();
+      renderBoard();
+      
+      document.getElementById('btn-new').addEventListener('click', () => {
+        game.reset();
+        selectedSquare = null;
+        renderBoard();
+      });
+      
+      document.getElementById('btn-undo').addEventListener('click', () => {
+        if (game.undo()) {
+          selectedSquare = null;
+          renderBoard();
+        }
+      });
+      
+      document.getElementById('btn-flip').addEventListener('click', () => {
+        isFlipped = !isFlipped;
+        renderBoard();
+      });
+    }
+
+    function setupBoardGrid() {
+      boardGrid.innerHTML = '';
+      for (let r = 0; r < 10; r++) {
+        for (let c = 0; c < 9; c++) {
+          let cell = document.createElement('div');
+          cell.className = 'intersection';
+          // We will assign data-square based on orientation during render
+          boardGrid.appendChild(cell);
+        }
+      }
+    }
+
+    function getSquareId(r, c) {
+      if (isFlipped) {
+        return files[8 - c] + ranks[9 - r];
+      }
+      return files[c] + ranks[r];
+    }
+
+    function renderBoard() {
+      // Clear grid
+      const cells = boardGrid.querySelectorAll('.intersection');
+      let i = 0;
+      
+      // Get internal board state
+      // xiangqi.js .board() returns 2D array [10][9]? 
+      // Need to map correctly. Let's just use game.get(square) for reliability.
+      
+      for (let r = 0; r < 10; r++) {
+        for (let c = 0; c < 9; c++) {
+          let cell = cells[i++];
+          cell.innerHTML = ''; // clear
+          
+          let square = getSquareId(r, c);
+          cell.dataset.square = square;
+          
+          // Add drop event listeners
+          cell.ondragover = handleDragOver;
+          cell.ondrop = handleDrop;
+          cell.onclick = handleSquareClick;
+
+          // Highlight selected
+          if (square === selectedSquare) {
+            let hl = document.createElement('div');
+            hl.className = 'highlight-selected';
+            cell.appendChild(hl);
+          }
+
+          // Highlight legal moves
+          let isLegalMove = validMoves.find(m => m.to === square);
+          if (isLegalMove) {
+            let hl = document.createElement('div');
+            hl.className = 'highlight-move';
+            cell.appendChild(hl);
+          }
+          
+          // Place piece
+          let piece = game.get(square);
+          if (piece) {
+            // Check if king is in check
+            if (piece.type === 'k' && game.in_check() && piece.color === game.turn()) {
+              let hl = document.createElement('div');
+              hl.className = 'highlight-check';
+              cell.appendChild(hl);
+            }
+            
+            let pEl = document.createElement('div');
+            pEl.className = 'piece';
+            // handle color mapping if library uses 'w'/'b' or 'r'/'b'
+            let color = piece.color;
+            pEl.style.backgroundImage = `url('./assets/${pieceImages[color][piece.type]}')`;
+            pEl.draggable = true;
+            pEl.dataset.square = square;
+            
+            pEl.ondragstart = handleDragStart;
+            pEl.ondragend = handleDragEnd;
+            
+            cell.appendChild(pEl);
+          }
+        }
+      }
+      updateStatus();
+      updateHistory();
+    }
+
+    function handleSquareClick(e) {
+      let cell = e.target.closest('.intersection');
+      if (!cell) return;
+      
+      let square = cell.dataset.square;
+      let piece = game.get(square);
+      
+      if (selectedSquare) {
+        // Try to move
+        let moveObj = { from: selectedSquare, to: square };
+        let move = game.move(moveObj);
+        
+        if (move) {
+          selectedSquare = null;
+          validMoves = [];
+          renderBoard();
+        } else {
+          // If clicked on own piece, select it instead
+          if (piece && piece.color === game.turn()) {
+            selectedSquare = square;
+            validMoves = game.moves({ square: square, verbose: true });
+            renderBoard();
+          } else {
+            selectedSquare = null;
+            validMoves = [];
+            renderBoard();
+          }
+        }
+      } else {
+        if (piece && piece.color === game.turn()) {
+          selectedSquare = square;
+          validMoves = game.moves({ square: square, verbose: true });
+          renderBoard();
+        }
+      }
+    }
+
+    function handleDragStart(e) {
+      let square = e.target.dataset.square;
+      let piece = game.get(square);
+      if (!piece || piece.color !== game.turn()) {
+        e.preventDefault();
+        return;
+      }
+      
+      selectedSquare = square;
+      validMoves = game.moves({ square: square, verbose: true });
+      e.dataTransfer.setData('text/plain', square);
+      setTimeout(() => {
+        e.target.classList.add('dragging');
+        renderBoard(); // render highlights
+      }, 0);
+    }
+
+    function handleDragEnd(e) {
+      e.target.classList.remove('dragging');
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      let fromSquare = e.dataTransfer.getData('text/plain');
+      let cell = e.target.closest('.intersection');
+      if (!cell) return;
+      let toSquare = cell.dataset.square;
+      
+      let move = game.move({ from: fromSquare, to: toSquare });
+      if (move) {
+        selectedSquare = null;
+        validMoves = [];
+        renderBoard();
+      }
+    }
+
+    function updateStatus() {
+      let turnStr = game.turn() === 'w' || game.turn() === 'r' ? 'Red' : 'Black';
+      let status = turnStr + ' to move';
+      
+      if (game.in_checkmate()) {
+        status = 'Game over, ' + turnStr + ' is in checkmate.';
+      } else if (game.in_draw()) {
+        status = 'Game over, drawn position';
+      } else if (game.in_stalemate()) {
+        status = 'Game over, ' + turnStr + ' is in stalemate.';
+      } else if (game.in_check()) {
+        status += ' (Check!)';
+      }
+      
+      statusEl.innerText = status;
+    }
+
+    function updateHistory() {
+      let history = game.history();
+      historyEl.innerHTML = '';
+      for (let i = 0; i < history.length; i += 2) {
+        let redMove = history[i];
+        let blackMove = history[i+1] ? history[i+1] : '';
+        let li = document.createElement('li');
+        li.innerHTML = `<span>${Math.floor(i/2) + 1}. ${redMove}</span><span>${blackMove}</span>`;
+        historyEl.appendChild(li);
+      }
+      historyEl.scrollTop = historyEl.scrollHeight;
+    }
+  </script>
+</body>
+</html>
+
+
+
+

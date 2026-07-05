@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Maze Chase</title>
+  <style>
+    :root {
+      --bg-color: #111;
+      --panel-bg: #222;
+      --text-color: #F1C40F;
+    }
+    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    
+    body {
+      background-color: var(--bg-color);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: 'Courier New', Courier, monospace;
+      color: var(--text-color);
+      overflow: hidden;
+    }
+    
+    .game-container {
+      display: flex;
+      flex-direction: row;
+      gap: 20px;
+      padding: 20px;
+      background: rgba(0,0,0,0.8);
+      border-radius: 10px;
+      box-shadow: 0 0 20px rgba(241, 196, 15, 0.2);
+    }
+    
+    .canvas-container {
+      position: relative;
+    }
+
+    canvas {
+      background-color: #000;
+      display: block;
+      border: 4px solid #34495E;
+      border-radius: 5px;
+    }
+    
+    .panel {
+      width: 250px;
+      background: var(--panel-bg);
+      border: 4px solid #34495E;
+      border-radius: 5px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .logo {
+      width: 100%;
+      height: 60px;
+      background-image: url('assets/logo.svg');
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      margin-bottom: 20px;
+    }
+
+    .stat-box {
+      background: #000;
+      border: 2px solid #34495E;
+      border-radius: 5px;
+      padding: 10px;
+      margin-bottom: 15px;
+      text-align: center;
+    }
+    .stat-label { font-size: 14px; color: #BDC3C7; margin-bottom: 5px; }
+    .stat-value { font-size: 24px; font-weight: bold; color: #FFF; }
+
+    .btn {
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 10px;
+      border: 2px solid #F1C40F;
+      border-radius: 5px;
+      background: transparent;
+      color: #F1C40F;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.2s;
+    }
+    .btn:hover { background: #F1C40F; color: #000; }
+    
+    .overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.8);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: #F1C40F;
+      font-size: 32px;
+      font-weight: bold;
+      text-align: center;
+      z-index: 10;
+    }
+    .hidden { display: none !important; }
+
+    /* Mobile styles */
+    @media (max-width: 800px) {
+      .game-container { flex-direction: column; padding: 10px; }
+      .panel { width: 100%; flex-direction: row; flex-wrap: wrap; justify-content: space-between; padding: 10px; }
+      .logo { display: none; }
+      .stat-box { width: 30%; margin-bottom: 10px; }
+      .btn { width: 30%; margin-bottom: 0; }
+      canvas { max-width: 100%; height: auto; }
+    }
+  </style>
+  <!-- Mobile Touch Support -->
+  <script src="https://bernardo-castilho.github.io/DragDropTouch/DragDropTouch.js"></script>
+  <style>
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas, .board, #chessboard, .board-wrapper {
+      touch-action: none !important;
+    }
+    @media (max-width: 900px) {
+      body {
+        align-items: flex-start !important;
+        padding-top: 10px !important;
+        overflow-y: auto !important;
+      }
+      .game-container, .game-wrapper {
+        flex-direction: column !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 5px !important;
+        margin: 0 auto !important;
+        align-items: center !important;
+      }
+      canvas, .board {
+        max-width: 100% !important;
+        height: auto !important;
+      }
+      .panel, .side-panel {
+        width: 100% !important;
+        max-width: 500px !important;
+        margin-top: 15px !important;
+        flex: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="game-container">
+  <div class="canvas-container">
+    <canvas id="gameCanvas" width="448" height="496"></canvas>
+    <div id="overlay" class="overlay">
+      <div id="overlay-text">READY!</div>
+    </div>
+  </div>
+  
+  <div class="panel">
+    <div class="logo"></div>
+    <div class="stat-box">
+      <div class="stat-label">SCORE</div>
+      <div class="stat-value" id="score">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">HIGH SCORE</div>
+      <div class="stat-value" id="high-score">0</div>
+    </div>
+    <div class="stat-box" style="display:flex; justify-content:space-around;">
+      <div style="text-align:center;">
+        <div class="stat-label">LEVEL</div>
+        <div class="stat-value" id="level" style="font-size: 18px;">1</div>
+      </div>
+      <div style="text-align:center;">
+        <div class="stat-label">LIVES</div>
+        <div class="stat-value" id="lives" style="font-size: 18px;">3</div>
+      </div>
+    </div>
+    
+    <div style="margin-top:auto;">
+      <button class="btn" id="btn-pause">PAUSE</button>
+      <button class="btn" id="btn-restart">RESTART</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/**
+ * MAZE CHASE ENGINE
+ */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+
+// UI Elements
+const scoreEl = document.getElementById('score');
+const highScoreEl = document.getElementById('high-score');
+const levelEl = document.getElementById('level');
+const livesEl = document.getElementById('lives');
+const overlayEl = document.getElementById('overlay');
+const overlayTextEl = document.getElementById('overlay-text');
+const btnPause = document.getElementById('btn-pause');
+const btnRestart = document.getElementById('btn-restart');
+
+// Map Definition
+// 0: Empty, 1: Wall, 2: Dot, 3: Power Pellet, 4: Ghost Gate, 5: Tunnel
+const tileSize = 16;
+// 28 cols x 31 rows = 448 x 496
+const mapLayout = [
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  [1,2,2,2,2,2,2,2,2,2,2,2,2,1,1,2,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,2,1,1,1,1,2,1,1,1,1,1,2,1,1,2,1,1,1,1,1,2,1,1,1,1,2,1],
+  [1,3,1,1,1,1,2,1,1,1,1,1,2,1,1,2,1,1,1,1,1,2,1,1,1,1,3,1],
+  [1,2,1,1,1,1,2,1,1,1,1,1,2,1,1,2,1,1,1,1,1,2,1,1,1,1,2,1],
+  [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,2,1,1,1,1,2,1,1,2,1,1,1,1,1,1,1,1,2,1,1,2,1,1,1,1,2,1],
+  [1,2,1,1,1,1,2,1,1,2,1,1,1,1,1,1,1,1,2,1,1,2,1,1,1,1,2,1],
+  [1,2,2,2,2,2,2,1,1,2,2,2,2,1,1,2,2,2,2,1,1,2,2,2,2,2,2,1],
+  [1,1,1,1,1,1,2,1,1,1,1,1,0,1,1,0,1,1,1,1,1,2,1,1,1,1,1,1],
+  [0,0,0,0,0,1,2,1,1,0,0,0,0,0,0,0,0,0,0,1,1,2,1,0,0,0,0,0],
+  [0,0,0,0,0,1,2,1,1,0,1,1,1,4,4,1,1,1,0,1,1,2,1,0,0,0,0,0],
+  [1,1,1,1,1,1,2,1,1,0,1,0,0,0,0,0,0,1,0,1,1,2,1,1,1,1,1,1],
+  [5,5,5,5,5,5,2,0,0,0,1,0,0,0,0,0,0,1,0,0,0,2,5,5,5,5,5,5],
+  [1,1,1,1,1,1,2,1,1,0,1,0,0,0,0,0,0,1,0,1,1,2,1,1,1,1,1,1],
+  [0,0,0,0,0,1,2,1,1,0,1,1,1,1,1,1,1,1,0,1,1,2,1,0,0,0,0,0],
+  [0,0,0,0,0,1,2,1,1,0,0,0,0,0,0,0,0,0,0,1,1,2,1,0,0,0,0,0],
+  [1,1,1,1,1,1,2,1,1,0,1,1,1,1,1,1,1,1,0,1,1,2,1,1,1,1,1,1],
+  [1,2,2,2,2,2,2,2,2,2,2,2,2,1,1,2,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,2,1,1,1,1,2,1,1,1,1,1,2,1,1,2,1,1,1,1,1,2,1,1,1,1,2,1],
+  [1,3,2,2,1,1,2,2,2,2,2,2,2,0,0,2,2,2,2,2,2,2,1,1,2,2,3,1],
+  [1,1,1,2,1,1,2,1,1,2,1,1,1,1,1,1,1,1,2,1,1,2,1,1,2,1,1,1],
+  [1,1,1,2,1,1,2,1,1,2,1,1,1,1,1,1,1,1,2,1,1,2,1,1,2,1,1,1],
+  [1,2,2,2,2,2,2,1,1,2,2,2,2,1,1,2,2,2,2,1,1,2,2,2,2,2,2,1],
+  [1,2,1,1,1,1,1,1,1,1,1,1,2,1,1,2,1,1,1,1,1,1,1,1,1,1,2,1],
+  [1,2,1,1,1,1,1,1,1,1,1,1,2,1,1,2,1,1,1,1,1,1,1,1,1,1,2,1],
+  [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+];
+
+const ROWS = mapLayout.length;
+const COLS = mapLayout[0].length;
+let map = []; // working copy
+
+// Game State
+let state = {
+  score: 0,
+  highScore: parseInt(localStorage.getItem('mazeChaseHighScore')) || 0,
+  level: 1,
+  lives: 3,
+  mode: 'scatter', // scatter, chase, frightened
+  modeTimer: 0,
+  isPaused: false,
+  isGameOver: false,
+  totalDots: 0,
+  eatenDots: 0
+};
+
+// Controls
+const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+
+// Assets
+const images = {};
+const assetNames = ['player', 'player_closed', 'ghost_red', 'ghost_pink', 'ghost_blue', 'ghost_orange', 'ghost_frightened', 'pellet', 'power_pellet', 'fruit'];
+let assetsLoaded = 0;
+
+function loadAssets(callback) {
+  assetNames.forEach(name => {
+    const img = new Image();
+    img.src = `assets/${name}.svg`;
+    img.onload = () => {
+      images[name] = img;
+      assetsLoaded++;
+      if (assetsLoaded === assetNames.length) callback();
+    };
+  });
+}
+
+// Draw maze walls
+const mazeCanvas = document.createElement('canvas');
+mazeCanvas.width = canvas.width;
+mazeCanvas.height = canvas.height;
+const mCtx = mazeCanvas.getContext('2d');
+
+function preRenderMaze() {
+  mCtx.fillStyle = '#000';
+  mCtx.fillRect(0, 0, mazeCanvas.width, mazeCanvas.height);
+  mCtx.strokeStyle = '#2980B9';
+  mCtx.lineWidth = 2;
+  
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      if (mapLayout[r][c] === 1) {
+        mCtx.strokeRect(c * tileSize + 2, r * tileSize + 2, tileSize - 4, tileSize - 4);
+      } else if (mapLayout[r][c] === 4) {
+        mCtx.strokeStyle = '#FF9FF3';
+        mCtx.beginPath();
+        mCtx.moveTo(c * tileSize, r * tileSize + tileSize/2);
+        mCtx.lineTo((c+1) * tileSize, r * tileSize + tileSize/2);
+        mCtx.stroke();
+        mCtx.strokeStyle = '#2980B9';
+      }
+    }
+  }
+}
+
+// Entities
+class Entity {
+  constructor(x, y, speed) {
+    this.x = x;
+    this.y = y;
+    this.speed = speed;
+    this.dir = {x: 0, y: 0};
+    this.nextDir = {x: 0, y: 0};
+  }
+
+  getCol() { return Math.floor(this.x / tileSize); }
+  getRow() { return Math.floor(this.y / tileSize); }
+  isCentered() {
+    return this.x % tileSize === 0 && this.y % tileSize === 0;
+  }
+}
+
+class Player extends Entity {
+  constructor() {
+    super(14 * tileSize, 20 * tileSize, 2);
+    this.animFrame = 0;
+  }
+  
+  update() {
+    // Cornering logic / turning
+    if (this.nextDir.x !== 0 || this.nextDir.y !== 0) {
+      if (this.isCentered() || (this.nextDir.x === -this.dir.x && this.nextDir.y === -this.dir.y)) {
+        const nextC = this.getCol() + this.nextDir.x;
+        const nextR = this.getRow() + this.nextDir.y;
+        if (canMoveTo(nextC, nextR)) {
+          // snap to grid if changing axis
+          if (this.dir.x !== this.nextDir.x || this.dir.y !== this.nextDir.y) {
+            this.x = this.getCol() * tileSize;
+            this.y = this.getRow() * tileSize;
+          }
+          this.dir = { ...this.nextDir };
+        }
+      }
+    }
+
+    // Move
+    let nextC = this.getCol();
+    let nextR = this.getRow();
+    let isMoving = false;
+    
+    // Check wall ahead
+    if (this.dir.x > 0 && this.x % tileSize === 0) nextC += 1;
+    if (this.dir.x < 0 && this.x % tileSize === 0) nextC -= 1;
+    if (this.dir.y > 0 && this.y % tileSize === 0) nextR += 1;
+    if (this.dir.y < 0 && this.y % tileSize === 0) nextR -= 1;
+
+    if (canMoveTo(nextC, nextR) || !this.isCentered()) {
+      this.x += this.dir.x * this.speed;
+      this.y += this.dir.y * this.speed;
+      isMoving = true;
+    }
+
+    // Tunnel wrapping
+    if (this.x < -tileSize/2) this.x = canvas.width;
+    if (this.x > canvas.width) this.x = -tileSize/2;
+
+    // Animation
+    if (isMoving) this.animFrame = (this.animFrame + 0.2) % 2;
+
+    this.checkCollisions();
+  }
+
+  checkCollisions() {
+    const c = this.getCol();
+    const r = this.getRow();
+    if (c >= 0 && c < COLS && r >= 0 && r < ROWS) {
+      if (map[r][c] === 2) { // Dot
+        map[r][c] = 0;
+        addScore(10);
+        state.eatenDots++;
+      } else if (map[r][c] === 3) { // Power Pellet
+        map[r][c] = 0;
+        addScore(50);
+        state.eatenDots++;
+        triggerFrightened();
+      }
+    }
+  }
+
+  draw(ctx) {
+    ctx.save();
+    ctx.translate(this.x + tileSize/2, this.y + tileSize/2);
+    // Rotate based on dir
+    let angle = 0;
+    if (this.dir.x === -1) angle = Math.PI;
+    if (this.dir.y === -1) angle = -Math.PI/2;
+    if (this.dir.y === 1) angle = Math.PI/2;
+    ctx.rotate(angle);
+    
+    const img = Math.floor(this.animFrame) === 0 ? images.player : images.player_closed;
+    ctx.drawImage(img, -tileSize/1.5, -tileSize/1.5, tileSize*1.3, tileSize*1.3);
+    ctx.restore();
+  }
+}
+
+class Ghost extends Entity {
+  constructor(type, startX, startY, colorImg) {
+    super(startX * tileSize, startY * tileSize, 1.5);
+    this.type = type;
+    this.colorImg = colorImg;
+    this.startX = startX;
+    this.startY = startY;
+    this.state = 'house'; // house, normal, frightened, eaten
+    this.frightTimer = 0;
+  }
+
+  update() {
+    if (this.state === 'frightened') {
+      this.frightTimer -= 1/60;
+      if (this.frightTimer <= 0) this.state = 'normal';
+    }
+
+    if (this.isCentered()) {
+      // Logic at intersections
+      let possible = [];
+      const dirs = [{x:0, y:-1}, {x:-1, y:0}, {x:0, y:1}, {x:1, y:0}];
+      
+      dirs.forEach(d => {
+        // ghosts cannot reverse unless state just changed (simplified here)
+        if (d.x === -this.dir.x && d.y === -this.dir.y && (this.dir.x!==0||this.dir.y!==0)) return;
+        if (canMoveToGhost(this.getCol() + d.x, this.getRow() + d.y, this.state)) {
+          possible.push(d);
+        }
+      });
+
+      if (possible.length === 0) {
+        // Fallback: if stuck in a dead-end, force reverse
+        possible.push({x: -this.dir.x, y: -this.dir.y});
+      }
+
+      if (possible.length > 0) {
+        if (this.state === 'frightened') {
+          // random
+          this.dir = possible[Math.floor(Math.random() * possible.length)];
+        } else if (this.state === 'eaten') {
+          // simple move towards house
+          this.dir = this.getTargetDir(possible, 14, 11);
+          if (this.getCol() === 14 && this.getRow() === 11) this.state = 'normal';
+        } else {
+          // AI Target
+          let tx, ty;
+          if (state.mode === 'scatter') {
+             if(this.type === 'red') { tx = COLS-2; ty = 1; }
+             if(this.type === 'pink') { tx = 1; ty = 1; }
+             if(this.type === 'blue') { tx = COLS-2; ty = ROWS-2; }
+             if(this.type === 'orange') { tx = 1; ty = ROWS-2; }
+          } else {
+             // chase
+             if(this.type === 'red' || this.type === 'orange') {
+               tx = player.getCol(); ty = player.getRow();
+             } else if(this.type === 'pink') {
+               tx = player.getCol() + player.dir.x * 4;
+               ty = player.getRow() + player.dir.y * 4;
+             } else {
+               tx = player.getCol(); ty = player.getRow();
+             }
+          }
+          this.dir = this.getTargetDir(possible, tx, ty);
+        }
+      }
+    }
+
+    let speed = this.speed;
+    if (this.state === 'frightened') speed *= 0.5;
+    if (this.state === 'eaten') speed *= 2;
+    
+    this.x += this.dir.x * speed;
+    this.y += this.dir.y * speed;
+
+    if (this.x < -tileSize) this.x = canvas.width;
+    if (this.x > canvas.width) this.x = -tileSize;
+  }
+
+  getTargetDir(possible, tx, ty) {
+    let bestDir = possible[0];
+    let minDist = Infinity;
+    possible.forEach(d => {
+      let nx = this.getCol() + d.x;
+      let ny = this.getRow() + d.y;
+      let dist = Math.pow(nx - tx, 2) + Math.pow(ny - ty, 2);
+      if (dist < minDist) { minDist = dist; bestDir = d; }
+    });
+    return bestDir;
+  }
+
+  draw(ctx) {
+    let img = images[this.colorImg];
+    if (this.state === 'frightened') img = images.ghost_frightened;
+    if (this.state === 'eaten') ctx.globalAlpha = 0.3; // invisible body, just eyes conceptually
+    ctx.drawImage(img, this.x - tileSize*0.15, this.y - tileSize*0.15, tileSize*1.3, tileSize*1.3);
+    ctx.globalAlpha = 1.0;
+  }
+}
+
+let player;
+let ghosts = [];
+
+function canMoveTo(c, r) {
+  if (r < 0 || r >= ROWS) return false;
+  if (c < 0 || c >= COLS) return r === 13; // Only allow movement in the tunnel row
+  const t = mapLayout[r][c];
+  return t !== 1 && t !== 4; // Not wall, not gate
+}
+
+function canMoveToGhost(c, r, gState) {
+  if (r < 0 || r >= ROWS) return false;
+  if (c < 0 || c >= COLS) return r === 13;
+  const t = mapLayout[r][c];
+  if (t === 1) return false;
+  if (t === 4 && gState !== 'eaten') return false; // ghosts can only cross gate when eaten or leaving (simplified)
+  return true;
+}
+
+function triggerFrightened() {
+  ghosts.forEach(g => {
+    if (g.state !== 'eaten') {
+      g.state = 'frightened';
+      g.frightTimer = 8;
+      // Reverse direction
+      g.dir = {x: -g.dir.x, y: -g.dir.y};
+    }
+  });
+}
+
+function initLevel() {
+  map = JSON.parse(JSON.stringify(mapLayout));
+  state.totalDots = 0;
+  state.eatenDots = 0;
+  for (let r=0; r<ROWS; r++) {
+    for (let c=0; c<COLS; c++) {
+      if (map[r][c] === 2 || map[r][c] === 3) state.totalDots++;
+    }
+  }
+
+  player = new Player();
+  ghosts = [
+    new Ghost('red', 13, 11, 'ghost_red'),
+    new Ghost('pink', 14, 11, 'ghost_pink'),
+    new Ghost('blue', 12, 11, 'ghost_blue'),
+    new Ghost('orange', 15, 11, 'ghost_orange')
+  ];
+
+  state.modeTimer = 0;
+  state.mode = 'scatter';
+  
+  updateUI();
+  showOverlay("READY!", 2000, () => {
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+  });
+}
+
+function addScore(pts) {
+  state.score += pts;
+  if (state.score > state.highScore) {
+    state.highScore = state.score;
+    localStorage.setItem('mazeChaseHighScore', state.highScore);
+  }
+  updateUI();
+}
+
+function updateUI() {
+  scoreEl.innerText = state.score;
+  highScoreEl.innerText = state.highScore;
+  levelEl.innerText = state.level;
+  livesEl.innerText = state.lives;
+}
+
+function showOverlay(text, ms, cb) {
+  overlayTextEl.innerText = text;
+  overlayEl.classList.remove('hidden');
+  state.isPaused = true;
+  if (ms) {
+    setTimeout(() => {
+      overlayEl.classList.add('hidden');
+      state.isPaused = false;
+      if (cb) cb();
+    }, ms);
+  }
+}
+
+// Input Handling
+window.addEventListener('keydown', e => {
+  if (keys.hasOwnProperty(e.code)) {
+    e.preventDefault();
+    keys[e.code] = true;
+    if (e.code === 'ArrowUp') player.nextDir = {x:0, y:-1};
+    if (e.code === 'ArrowDown') player.nextDir = {x:0, y:1};
+    if (e.code === 'ArrowLeft') player.nextDir = {x:-1, y:0};
+    if (e.code === 'ArrowRight') player.nextDir = {x:1, y:0};
+  }
+});
+window.addEventListener('keyup', e => {
+  if (keys.hasOwnProperty(e.code)) keys[e.code] = false;
+});
+
+// Mobile Swipe Handling
+let touchStartX = 0, touchStartY = 0;
+window.addEventListener('touchstart', e => {
+  touchStartX = e.changedTouches[0].screenX;
+  touchStartY = e.changedTouches[0].screenY;
+}, {passive: false});
+window.addEventListener('touchend', e => {
+  let dx = e.changedTouches[0].screenX - touchStartX;
+  let dy = e.changedTouches[0].screenY - touchStartY;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    if (dx > 30) player.nextDir = {x:1, y:0};
+    else if (dx < -30) player.nextDir = {x:-1, y:0};
+  } else {
+    if (dy > 30) player.nextDir = {x:0, y:1};
+    else if (dy < -30) player.nextDir = {x:0, y:-1};
+  }
+}, {passive: false});
+
+btnPause.addEventListener('click', () => {
+  if (state.isGameOver) return;
+  state.isPaused = !state.isPaused;
+  btnPause.innerText = state.isPaused ? "RESUME" : "PAUSE";
+  if (!state.isPaused) {
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+  }
+});
+
+btnRestart.addEventListener('click', () => {
+  state.score = 0;
+  state.lives = 3;
+  state.level = 1;
+  state.isGameOver = false;
+  overlayEl.classList.add('hidden');
+  initLevel();
+});
+
+let lastTime = 0;
+function gameLoop(time) {
+  if (state.isPaused || state.isGameOver) return;
+  
+  const dt = (time - lastTime) / 1000;
+  lastTime = time;
+
+  // Timers
+  state.modeTimer += dt;
+  if (state.mode === 'scatter' && state.modeTimer > 7) {
+    state.mode = 'chase'; state.modeTimer = 0;
+    ghosts.forEach(g => { if(g.state==='normal') g.dir = {x: -g.dir.x, y: -g.dir.y}; });
+  } else if (state.mode === 'chase' && state.modeTimer > 20) {
+    state.mode = 'scatter'; state.modeTimer = 0;
+    ghosts.forEach(g => { if(g.state==='normal') g.dir = {x: -g.dir.x, y: -g.dir.y}; });
+  }
+
+  // Update
+  player.update();
+  ghosts.forEach(g => g.update());
+
+  // Check Collisions with Ghosts
+  for (let g of ghosts) {
+    if (Math.abs(g.x - player.x) < tileSize/1.5 && Math.abs(g.y - player.y) < tileSize/1.5) {
+      if (g.state === 'frightened') {
+        g.state = 'eaten';
+        addScore(200);
+      } else if (g.state === 'normal') {
+        // Player dies
+        state.lives--;
+        updateUI();
+        if (state.lives <= 0) {
+          state.isGameOver = true;
+          showOverlay("GAME OVER");
+          return;
+        } else {
+          showOverlay("OUCH!", 1500, () => {
+            player.x = 14*tileSize; player.y = 20*tileSize; player.dir={x:0,y:0}; player.nextDir={x:0,y:0};
+            ghosts[0].x = 13*tileSize; ghosts[0].y = 11*tileSize; ghosts[0].state = 'normal';
+            ghosts[1].x = 14*tileSize; ghosts[1].y = 11*tileSize; ghosts[1].state = 'normal';
+            ghosts[2].x = 12*tileSize; ghosts[2].y = 11*tileSize; ghosts[2].state = 'normal';
+            ghosts[3].x = 15*tileSize; ghosts[3].y = 11*tileSize; ghosts[3].state = 'normal';
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+          });
+          return;
+        }
+      }
+    }
+  }
+
+  // Level Complete
+  if (state.eatenDots >= state.totalDots) {
+    state.isPaused = true;
+    state.level++;
+    showOverlay("LEVEL CLEARED!", 2000, () => {
+      initLevel();
+    });
+    return;
+  }
+
+  // Draw
+  ctx.drawImage(mazeCanvas, 0, 0);
+  
+  // Draw Dots
+  for (let r=0; r<ROWS; r++) {
+    for (let c=0; c<COLS; c++) {
+      if (map[r][c] === 2) {
+        ctx.drawImage(images.pellet, c*tileSize + (tileSize-10)/2, r*tileSize + (tileSize-10)/2);
+      } else if (map[r][c] === 3) {
+        ctx.drawImage(images.power_pellet, c*tileSize + (tileSize-20)/2, r*tileSize + (tileSize-20)/2);
+      }
+    }
+  }
+
+  player.draw(ctx);
+  ghosts.forEach(g => g.draw(ctx));
+
+  requestAnimationFrame(gameLoop);
+}
+
+// Start
+highScoreEl.innerText = state.highScore;
+loadAssets(() => {
+  preRenderMaze();
+  initLevel();
+});
+</script>
+</body>
+</html>
+
+
+
+

@@ -1,0 +1,19 @@
+<svg width="50" height="50" viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
+    
+  <defs>
+    <radialGradient id="sgrad" cx="30%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#FDFEFE"/>
+      <stop offset="80%" stop-color="#D6EAF8"/>
+      <stop offset="100%" stop-color="#85C1E9"/>
+    </radialGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="2" dy="3" stdDeviation="3" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+  <circle cx="25" cy="25" r="19" fill="url(#sgrad)" filter="url(#shadow)" stroke="#5DADE2" stroke-width="1" />
+  <circle cx="25" cy="25" r="14" fill="none" stroke="#E74C3C" stroke-width="2" />
+  <circle cx="25" cy="25" r="8" fill="#F1C40F" stroke="#F39C12" stroke-width="1" />
+  <circle cx="25" cy="25" r="4" fill="#2E86C1" />
+  <circle cx="25" cy="25" r="19" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="2" />
+
+  </svg>

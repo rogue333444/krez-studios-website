@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Modern Tetris</title>
+  <style>
+    :root {
+      --bg-color: #0F2027;
+      --panel-bg: rgba(17, 17, 17, 0.85);
+      --text-color: #FFFFFF;
+      --accent: #00E5FF;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-image: url('assets/background.svg');
+      background-size: cover;
+      background-position: center;
+      color: var(--text-color);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      touch-action: none;
+    }
+    #game-container {
+      display: flex;
+      flex-direction: row;
+      gap: 20px;
+      padding: 20px;
+      max-width: 1200px;
+      width: 100%;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      width: 160px;
+    }
+    .panel-box {
+      background: var(--panel-bg);
+      border: 2px solid #333;
+      border-radius: 12px;
+      padding: 15px;
+      text-align: center;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    }
+    .panel-box h3 {
+      margin: 0 0 10px 0;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #aaa;
+    }
+    .panel-box .value {
+      font-size: 24px;
+      font-weight: bold;
+      font-family: monospace;
+    }
+    canvas {
+      image-rendering: pixelated;
+    }
+    #board-container {
+      position: relative;
+      background-image: url('assets/board_frame.svg');
+      background-size: 100% 100%;
+      padding: 10px;
+      border-radius: 8px;
+    }
+    #gameCanvas {
+      background-color: transparent;
+      display: block;
+    }
+    .preview-canvas {
+      width: 100px;
+      height: 100px;
+      margin: 0 auto;
+    }
+    .controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    .btn {
+      background-color: #333;
+      color: white;
+      border: 2px solid #555;
+      padding: 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: 0.2s;
+    }
+    .btn:hover { background-color: #555; }
+    
+    #overlay {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.8);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      border-radius: 8px;
+    }
+    #overlay img {
+      width: 250px;
+      margin-bottom: 20px;
+    }
+    .hidden { display: none !important; }
+    
+    .mobile-controls {
+      display: none;
+      position: absolute;
+      bottom: 20px;
+      width: 100%;
+      justify-content: space-between;
+      padding: 0 20px;
+      box-sizing: border-box;
+      pointer-events: none;
+    }
+    .mobile-btn-group {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .m-btn {
+      width: 60px; height: 60px;
+      background: rgba(255,255,255,0.2);
+      border: 2px solid rgba(255,255,255,0.4);
+      border-radius: 50%;
+      display: flex; justify-content: center; align-items: center;
+      font-size: 24px; color: white;
+      user-select: none;
+    }
+    .m-btn:active { background: rgba(255,255,255,0.4); }
+    
+    @media (max-width: 800px) {
+      #game-container {
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 5px;
+      }
+      .side-panel { width: 100%; flex-direction: row; flex-wrap: wrap; justify-content: center; }
+      .panel-box { padding: 5px; min-width: 80px; }
+      .panel-box .value { font-size: 18px; }
+      #board-container { transform: scale(0.8); transform-origin: top center; }
+      .mobile-controls { display: flex; }
+      .controls-panel { display: none; }
+    }
+  </style>
+  <!-- Mobile Touch Support -->
+  <script src="https://bernardo-castilho.github.io/DragDropTouch/DragDropTouch.js"></script>
+  <style>
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas, .board, #chessboard, .board-wrapper {
+      touch-action: none !important;
+    }
+    @media (max-width: 900px) {
+      body {
+        align-items: flex-start !important;
+        padding-top: 10px !important;
+        overflow-y: auto !important;
+      }
+      .game-container, .game-wrapper {
+        flex-direction: column !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 5px !important;
+        margin: 0 auto !important;
+        align-items: center !important;
+      }
+      canvas, .board {
+        max-width: 100% !important;
+        height: auto !important;
+      }
+      .panel, .side-panel {
+        width: 100% !important;
+        max-width: 500px !important;
+        margin-top: 15px !important;
+        flex: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div id="game-container">
+  <!-- Left Panel: Hold & Stats -->
+  <div class="side-panel">
+    <div class="panel-box">
+      <h3>Hold (C)</h3>
+      <canvas id="holdCanvas" class="preview-canvas" width="100" height="100"></canvas>
+    </div>
+    <div class="panel-box">
+      <h3>Score</h3>
+      <div id="score" class="value">0</div>
+    </div>
+    <div class="panel-box">
+      <h3>High Score</h3>
+      <div id="highScore" class="value">0</div>
+    </div>
+  </div>
+
+  <!-- Center: Main Board -->
+  <div id="board-container">
+    <canvas id="gameCanvas" width="400" height="800"></canvas>
+    
+    <div id="overlay">
+      <img src="assets/logo.svg" alt="TETRIS">
+      <div id="game-msg" style="font-size: 24px; font-weight: bold; margin-bottom: 20px;"></div>
+      <img src="assets/btn_play.svg" id="startBtn" style="cursor: pointer; width: 150px;">
+    </div>
+  </div>
+
+  <!-- Right Panel: Next Queue & Info -->
+  <div class="side-panel">
+    <div class="panel-box" style="height: 320px;">
+      <h3>Next</h3>
+      <canvas id="nextCanvas" width="100" height="300"></canvas>
+    </div>
+    <div class="panel-box">
+      <h3>Level</h3>
+      <div id="level" class="value">1</div>
+    </div>
+    <div class="panel-box">
+      <h3>Lines</h3>
+      <div id="lines" class="value">0</div>
+    </div>
+    <div class="controls-panel">
+      <button class="btn" onclick="togglePause()">Pause (P)</button>
+      <button class="btn" onclick="resetGame()">Restart (R)</button>
+    </div>
+  </div>
+</div>
+
+<div class="mobile-controls">
+  <div class="mobile-btn-group">
+    <div class="m-btn" id="btn-left">←</div>
+    <div class="m-btn" id="btn-right">→</div>
+  </div>
+  <div class="mobile-btn-group">
+    <div class="m-btn" id="btn-soft">↓</div>
+    <div class="m-btn" id="btn-hard">⤓</div>
+    <div class="m-btn" id="btn-rot-c">↻</div>
+    <div class="m-btn" id="btn-hold">H</div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// ASSETS & CONFIG
+// ==========================================
+const COLS = 10;
+const ROWS = 20;
+const HIDDEN_ROWS = 2; // Rows 0 and 1 are hidden spawn area
+const TOTAL_ROWS = ROWS + HIDDEN_ROWS;
+const BLOCK_SIZE = 40;
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const holdCtx = document.getElementById('holdCanvas').getContext('2d');
+const nextCtx = document.getElementById('nextCanvas').getContext('2d');
+
+const blockImages = {};
+const colorsList = ['I', 'J', 'L', 'O', 'S', 'T', 'Z'];
+
+let imagesLoaded = 0;
+function loadImages(callback) {
+  colorsList.forEach(c => {
+    let img = new Image();
+    img.src = `assets/block_${c}.svg`;
+    img.onload = () => {
+      imagesLoaded++;
+      if (imagesLoaded === colorsList.length + 1) callback();
+    };
+    blockImages[c] = img;
+  });
+  let ghost = new Image();
+  ghost.src = `assets/ghost_block.svg`;
+  ghost.onload = () => {
+    imagesLoaded++;
+    if (imagesLoaded === colorsList.length + 1) callback();
+  };
+  blockImages['GHOST'] = ghost;
+}
+
+// ==========================================
+// TETROMINO DEFINITIONS & SRS
+// ==========================================
+// SRS matrices: [y, x] pairs relative to bounding box center
+const TETROMINOES = {
+  I: {
+    shape: [
+      [[0,0,0,0], [1,1,1,1], [0,0,0,0], [0,0,0,0]],
+      [[0,0,1,0], [0,0,1,0], [0,0,1,0], [0,0,1,0]],
+      [[0,0,0,0], [0,0,0,0], [1,1,1,1], [0,0,0,0]],
+      [[0,1,0,0], [0,1,0,0], [0,1,0,0], [0,1,0,0]]
+    ],
+    color: 'I'
+  },
+  J: {
+    shape: [
+      [[1,0,0], [1,1,1], [0,0,0]],
+      [[0,1,1], [0,1,0], [0,1,0]],
+      [[0,0,0], [1,1,1], [0,0,1]],
+      [[0,1,0], [0,1,0], [1,1,0]]
+    ],
+    color: 'J'
+  },
+  L: {
+    shape: [
+      [[0,0,1], [1,1,1], [0,0,0]],
+      [[0,1,0], [0,1,0], [0,1,1]],
+      [[0,0,0], [1,1,1], [1,0,0]],
+      [[1,1,0], [0,1,0], [0,1,0]]
+    ],
+    color: 'L'
+  },
+  O: {
+    shape: [
+      [[1,1], [1,1]],
+      [[1,1], [1,1]],
+      [[1,1], [1,1]],
+      [[1,1], [1,1]]
+    ],
+    color: 'O'
+  },
+  S: {
+    shape: [
+      [[0,1,1], [1,1,0], [0,0,0]],
+      [[0,1,0], [0,1,1], [0,0,1]],
+      [[0,0,0], [0,1,1], [1,1,0]],
+      [[1,0,0], [1,1,0], [0,1,0]]
+    ],
+    color: 'S'
+  },
+  T: {
+    shape: [
+      [[0,1,0], [1,1,1], [0,0,0]],
+      [[0,1,0], [0,1,1], [0,1,0]],
+      [[0,0,0], [1,1,1], [0,1,0]],
+      [[0,1,0], [1,1,0], [0,1,0]]
+    ],
+    color: 'T'
+  },
+  Z: {
+    shape: [
+      [[1,1,0], [0,1,1], [0,0,0]],
+      [[0,0,1], [0,1,1], [0,1,0]],
+      [[0,0,0], [1,1,0], [0,1,1]],
+      [[0,1,0], [1,1,0], [1,0,0]]
+    ],
+    color: 'Z'
+  }
+};
+
+// SRS Wall Kick Data [dx, dy] (inverted y for canvas: - is up, + is down)
+const WALL_KICKS = {
+  JLSTZ: {
+    '0->1': [[0,0], [-1,0], [-1,-1], [0,2], [-1,2]],
+    '1->0': [[0,0], [1,0], [1,1], [0,-2], [1,-2]],
+    '1->2': [[0,0], [1,0], [1,1], [0,-2], [1,-2]],
+    '2->1': [[0,0], [-1,0], [-1,-1], [0,2], [-1,2]],
+    '2->3': [[0,0], [1,0], [1,-1], [0,2], [1,2]],
+    '3->2': [[0,0], [-1,0], [-1,1], [0,-2], [-1,-2]],
+    '3->0': [[0,0], [-1,0], [-1,-1], [0,2], [-1,2]],
+    '0->3': [[0,0], [1,0], [1,1], [0,-2], [1,-2]]
+  },
+  I: {
+    '0->1': [[0,0], [-2,0], [1,0], [-2,1], [1,-2]],
+    '1->0': [[0,0], [2,0], [-1,0], [2,-1], [-1,2]],
+    '1->2': [[0,0], [-1,0], [2,0], [-1,-2], [2,1]],
+    '2->1': [[0,0], [1,0], [-2,0], [1,2], [-2,-1]],
+    '2->3': [[0,0], [2,0], [-1,0], [2,-1], [-1,2]],
+    '3->2': [[0,0], [-2,0], [1,0], [-2,1], [1,-2]],
+    '3->0': [[0,0], [1,0], [-2,0], [1,2], [-2,-1]],
+    '0->3': [[0,0], [-1,0], [2,0], [-1,-2], [2,1]]
+  }
+};
+
+// ==========================================
+// GAME STATE
+// ==========================================
+let board = Array.from({ length: TOTAL_ROWS }, () => Array(COLS).fill(0));
+let score = 0, lines = 0, level = 1;
+let highScore = localStorage.getItem('tetrisHighScore') || 0;
+document.getElementById('highScore').innerText = highScore;
+
+let pieceQueue = [];
+let holdPiece = null;
+let canHold = true;
+
+let currentPiece = null;
+let currentX = 0, currentY = 0, currentRot = 0;
+
+let isPaused = false;
+let isGameOver = false;
+
+// Lock Delay / Gravity
+let lastTime = 0;
+let dropCounter = 0;
+let dropInterval = 1000;
+let lockDelayCounter = 0;
+let lockResets = 0;
+const LOCK_DELAY = 500;
+const MAX_LOCK_RESETS = 15;
+
+// Combo / B2B
+let combo = -1;
+let b2b = false;
+let lastMoveWasSpin = false;
+
+// Input DAS/ARR (Delayed Auto Shift)
+let keys = { ArrowLeft: false, ArrowRight: false, ArrowDown: false };
+let dasCounters = { ArrowLeft: 0, ArrowRight: 0, ArrowDown: 0 };
+const DAS = 300; // ms before repeat (was 250)
+const ARR = 200; // ms per repeat (was 120)
+
+// ==========================================
+// ENGINE
+// ==========================================
+function getRandomBag() {
+  let bag = ['I', 'J', 'L', 'O', 'S', 'T', 'Z'];
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+  return bag;
+}
+
+function fillQueue() {
+  while (pieceQueue.length < 5) {
+    pieceQueue.push(...getRandomBag());
+  }
+}
+
+function spawnPiece(type = null) {
+  if (!type) {
+    type = pieceQueue.shift();
+    fillQueue();
+  }
+  currentPiece = TETROMINOES[type];
+  currentRot = 0;
+  // Spawn positions: 
+  currentX = Math.floor((COLS - currentPiece.shape[0][0].length) / 2);
+  currentY = HIDDEN_ROWS - (type === 'I' ? 2 : 1); 
+  // I piece spawns one row higher due to its bounding box
+  
+  lockDelayCounter = 0;
+  lockResets = 0;
+  canHold = true;
+  lastMoveWasSpin = false;
+  
+  if (checkCollision(0, 0, currentPiece.shape[0])) {
+    gameOver();
+  }
+  renderUI();
+}
+
+function hold() {
+  if (!canHold) return;
+  let currentType = currentPiece.color;
+  if (holdPiece) {
+    spawnPiece(holdPiece);
+  } else {
+    spawnPiece();
+  }
+  holdPiece = currentType;
+  canHold = false;
+  renderUI();
+}
+
+function checkCollision(offsetX, offsetY, shape) {
+  for (let y = 0; y < shape.length; y++) {
+    for (let x = 0; x < shape[y].length; x++) {
+      if (shape[y][x]) {
+        let newX = currentX + x + offsetX;
+        let newY = currentY + y + offsetY;
+        if (newX < 0 || newX >= COLS || newY >= TOTAL_ROWS || (newY >= 0 && board[newY][newX])) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function lockPiece() {
+  let shape = currentPiece.shape[currentRot];
+  for (let y = 0; y < shape.length; y++) {
+    for (let x = 0; x < shape[y].length; x++) {
+      if (shape[y][x]) {
+        let boardY = currentY + y;
+        if (boardY < 0) { gameOver(); return; }
+        board[boardY][currentX + x] = currentPiece.color;
+      }
+    }
+  }
+  
+  // Check Top out
+  if (currentY < HIDDEN_ROWS) {
+    // If piece locks entirely above visible area
+    let completelyHidden = true;
+    for (let y = 0; y < shape.length; y++) {
+      if (shape[y].some(v => v) && currentY + y >= HIDDEN_ROWS) {
+        completelyHidden = false;
+      }
+    }
+    if (completelyHidden) { gameOver(); return; }
+  }
+
+  clearLines();
+  spawnPiece();
+}
+
+function clearLines() {
+  let linesCleared = 0;
+  
+  // T-Spin detection (simplified 3-corner rule)
+  let tSpin = false;
+  if (currentPiece.color === 'T' && lastMoveWasSpin) {
+    let corners = [
+      board[currentY]?.[currentX], board[currentY]?.[currentX+2],
+      board[currentY+2]?.[currentX], board[currentY+2]?.[currentX+2]
+    ];
+    let filled = corners.filter(c => c !== undefined && c !== 0).length;
+    if (filled >= 3) tSpin = true;
+  }
+
+  for (let y = TOTAL_ROWS - 1; y >= 0; y--) {
+    if (board[y].every(cell => cell !== 0)) {
+      board.splice(y, 1);
+      board.unshift(Array(COLS).fill(0));
+      linesCleared++;
+      y++; // Check same row again
+    }
+  }
+
+  if (linesCleared > 0) {
+    combo++;
+    lines += linesCleared;
+    level = Math.floor(lines / 10) + 1;
+    dropInterval = Math.max(100, Math.pow(0.8 - ((level - 1) * 0.007), level - 1) * 1000);
+    
+    // Scoring
+    let baseScore = 0;
+    if (tSpin) {
+      if (linesCleared === 1) baseScore = 800;
+      else if (linesCleared === 2) baseScore = 1200;
+      else if (linesCleared === 3) baseScore = 1600;
+    } else {
+      if (linesCleared === 1) baseScore = 100;
+      else if (linesCleared === 2) baseScore = 300;
+      else if (linesCleared === 3) baseScore = 500;
+      else if (linesCleared === 4) baseScore = 800;
+    }
+    
+    let isDifficult = (linesCleared === 4 || tSpin);
+    if (isDifficult && b2b) baseScore = Math.floor(baseScore * 1.5);
+    if (isDifficult) b2b = true;
+    else if (linesCleared > 0) b2b = false;
+    
+    baseScore += combo * 50;
+    score += baseScore * level;
+    
+    if (score > highScore) {
+      highScore = score;
+      localStorage.setItem('tetrisHighScore', highScore);
+    }
+    
+    document.getElementById('score').innerText = score;
+    document.getElementById('highScore').innerText = highScore;
+    document.getElementById('level').innerText = level;
+    document.getElementById('lines').innerText = lines;
+  } else {
+    combo = -1;
+  }
+}
+
+function drop() {
+  if (!checkCollision(0, 1, currentPiece.shape[currentRot])) {
+    currentY++;
+    dropCounter = 0;
+    lastMoveWasSpin = false;
+    return true;
+  }
+  return false;
+}
+
+function hardDrop() {
+  let distance = 0;
+  while (!checkCollision(0, 1, currentPiece.shape[currentRot])) {
+    currentY++;
+    distance++;
+  }
+  score += distance * 2;
+  document.getElementById('score').innerText = score;
+  lockPiece();
+}
+
+function move(dir) {
+  if (!checkCollision(dir, 0, currentPiece.shape[currentRot])) {
+    currentX += dir;
+    lastMoveWasSpin = false;
+    if (lockResets < MAX_LOCK_RESETS) {
+      lockDelayCounter = 0;
+      lockResets++;
+    }
+    return true;
+  }
+  return false;
+}
+
+function rotate(dir) { // 1 for CW, -1 for CCW
+  let newRot = (currentRot + dir + 4) % 4;
+  let newShape = currentPiece.shape[newRot];
+  
+  if (currentPiece.color === 'O') {
+    currentRot = newRot;
+    lastMoveWasSpin = true;
+    return;
+  }
+
+  let table = currentPiece.color === 'I' ? WALL_KICKS.I : WALL_KICKS.JLSTZ;
+  let trans = `${currentRot}->${newRot}`;
+  let tests = table[trans];
+  
+  for (let i = 0; i < tests.length; i++) {
+    let dx = tests[i][0];
+    let dy = -tests[i][1]; // Invert Y for canvas
+    if (!checkCollision(dx, dy, newShape)) {
+      currentX += dx;
+      currentY += dy;
+      currentRot = newRot;
+      lastMoveWasSpin = true;
+      if (lockResets < MAX_LOCK_RESETS) {
+        lockDelayCounter = 0;
+        lockResets++;
+      }
+      return;
+    }
+  }
+}
+
+// ==========================================
+// RENDERING
+// ==========================================
+function drawBlock(ctx, x, y, colorCode, size=BLOCK_SIZE) {
+  let img = blockImages[colorCode];
+  if (img) {
+    ctx.drawImage(img, x * size, y * size, size, size);
+  } else {
+    ctx.fillStyle = 'white';
+    ctx.fillRect(x * size, y * size, size, size);
+  }
+}
+
+function getGhostY() {
+  let gy = currentY;
+  while (!checkCollision(0, gy - currentY + 1, currentPiece.shape[currentRot])) {
+    gy++;
+  }
+  return gy;
+}
+
+function draw() {
+  // Clear main canvas (hidden rows not drawn)
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  
+  // Draw Board
+  for (let y = HIDDEN_ROWS; y < TOTAL_ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      if (board[y][x]) {
+        drawBlock(ctx, x, y - HIDDEN_ROWS, board[y][x]);
+      }
+    }
+  }
+
+  // Draw Ghost & Current
+  if (currentPiece) {
+    let shape = currentPiece.shape[currentRot];
+    let gy = getGhostY();
+    
+    // Ghost
+    for (let y = 0; y < shape.length; y++) {
+      for (let x = 0; x < shape[y].length; x++) {
+        if (shape[y][x] && gy + y >= HIDDEN_ROWS) {
+          drawBlock(ctx, currentX + x, gy + y - HIDDEN_ROWS, 'GHOST');
+        }
+      }
+    }
+    // Current
+    for (let y = 0; y < shape.length; y++) {
+      for (let x = 0; x < shape[y].length; x++) {
+        if (shape[y][x] && currentY + y >= HIDDEN_ROWS) {
+          drawBlock(ctx, currentX + x, currentY + y - HIDDEN_ROWS, currentPiece.color);
+        }
+      }
+    }
+  }
+}
+
+function drawMiniPiece(ctxTarget, type, yOffset = 0) {
+  if (!type) return;
+  let p = TETROMINOES[type];
+  let shape = p.shape[0];
+  let size = 20;
+  
+  // Center alignment
+  let width = shape[0].length * size;
+  let height = shape.length * size;
+  // I and O need slight vertical centering adjustments
+  if(type === 'I') yOffset += -size/2;
+  if(type === 'O') width = 2*size, height = 2*size;
+
+  let startX = (100 - width) / 2;
+  let startY = yOffset + (100 - height) / 2;
+
+  for (let y = 0; y < shape.length; y++) {
+    for (let x = 0; x < shape[y].length; x++) {
+      if (shape[y][x]) {
+        let img = blockImages[type];
+        if(img) ctxTarget.drawImage(img, startX + x * size, startY + y * size, size, size);
+      }
+    }
+  }
+}
+
+function renderUI() {
+  holdCtx.clearRect(0, 0, 100, 100);
+  drawMiniPiece(holdCtx, holdPiece);
+  
+  nextCtx.clearRect(0, 0, 100, 300);
+  for (let i = 0; i < 5; i++) {
+    drawMiniPiece(nextCtx, pieceQueue[i], i * 60);
+  }
+}
+
+// ==========================================
+// LOOP & CONTROLS
+// ==========================================
+function update(time = 0) {
+  if (isPaused || isGameOver) {
+    requestAnimationFrame(update);
+    return;
+  }
+
+  let deltaTime = time - lastTime;
+  lastTime = time;
+
+  // Handle DAS/ARR
+  ['ArrowLeft', 'ArrowRight', 'ArrowDown'].forEach(key => {
+    if (keys[key]) {
+      dasCounters[key] += deltaTime;
+      if (dasCounters[key] >= DAS) {
+        if (key === 'ArrowLeft') move(-1);
+        if (key === 'ArrowRight') move(1);
+        if (key === 'ArrowDown') {
+           if(drop()) { score += 1; document.getElementById('score').innerText = score; }
+        }
+        dasCounters[key] -= ARR; // Trigger ARR
+      }
+    }
+  });
+
+  dropCounter += deltaTime;
+  if (dropCounter > dropInterval) {
+    if (drop()) {
+      dropCounter = 0;
+    } else {
+      lockDelayCounter += deltaTime;
+      if (lockDelayCounter >= LOCK_DELAY) {
+        lockPiece();
+        dropCounter = 0;
+      }
+    }
+  } else {
+    // Check lock delay if sitting on floor
+    if (checkCollision(0, 1, currentPiece.shape[currentRot])) {
+      lockDelayCounter += deltaTime;
+      if (lockDelayCounter >= LOCK_DELAY) {
+        lockPiece();
+        dropCounter = 0;
+      }
+    } else {
+      lockDelayCounter = 0;
+    }
+  }
+
+  draw();
+  requestAnimationFrame(update);
+}
+
+function gameOver() {
+  isGameOver = true;
+  document.getElementById('overlay').classList.remove('hidden');
+  document.getElementById('game-msg').innerText = "GAME OVER";
+  document.getElementById('startBtn').src = "assets/btn_restart.svg";
+}
+
+function resetGame() {
+  board = Array.from({ length: TOTAL_ROWS }, () => Array(COLS).fill(0));
+  score = 0; lines = 0; level = 1; combo = -1; b2b = false;
+  document.getElementById('score').innerText = score;
+  document.getElementById('lines').innerText = lines;
+  document.getElementById('level').innerText = level;
+  dropInterval = 1000;
+  
+  pieceQueue = [];
+  fillQueue();
+  holdPiece = null;
+  
+  isGameOver = false;
+  isPaused = false;
+  document.getElementById('overlay').classList.add('hidden');
+  
+  spawnPiece();
+}
+
+function togglePause() {
+  if (isGameOver) return;
+  isPaused = !isPaused;
+  let overlay = document.getElementById('overlay');
+  if (isPaused) {
+    overlay.classList.remove('hidden');
+    document.getElementById('game-msg').innerText = "PAUSED";
+    document.getElementById('startBtn').src = "assets/btn_play.svg";
+  } else {
+    overlay.classList.add('hidden');
+    lastTime = performance.now();
+  }
+}
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  if (isGameOver) resetGame();
+  else if (isPaused) togglePause();
+});
+
+// Keyboard Mapping
+document.addEventListener('keydown', e => {
+  if (isGameOver) return;
+  if (e.key === 'p' || e.key === 'P') togglePause();
+  if (e.key === 'r' || e.key === 'R') { resetGame(); return; }
+  
+  if (isPaused) return;
+
+  if (['ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(e.key)) {
+    if (!keys[e.key]) {
+      keys[e.key] = true;
+      dasCounters[e.key] = 0; // Wait for DAS ms before auto-repeating
+      if (e.key === 'ArrowLeft') move(-1);
+      if (e.key === 'ArrowRight') move(1);
+      if (e.key === 'ArrowDown') { if(drop()) score += 1; }
+    }
+    e.preventDefault();
+  }
+  
+  if (e.key === 'ArrowUp') { rotate(1); e.preventDefault(); }
+  if (e.key === 'z' || e.key === 'Z') { rotate(-1); e.preventDefault(); }
+  if (e.key === ' ') { hardDrop(); e.preventDefault(); }
+  if (e.key === 'c' || e.key === 'C') { hold(); e.preventDefault(); }
+});
+
+document.addEventListener('keyup', e => {
+  if (['ArrowLeft', 'ArrowRight', 'ArrowDown'].includes(e.key)) {
+    keys[e.key] = false;
+    dasCounters[e.key] = 0;
+  }
+});
+
+// Mobile Controls
+function setupMobileBtn(id, downFn) {
+  let btn = document.getElementById(id);
+  btn.addEventListener('touchstart', (e) => { e.preventDefault(); downFn(); });
+}
+setupMobileBtn('btn-left', () => { keys['ArrowLeft'] = true; dasCounters['ArrowLeft'] = DAS; move(-1); });
+setupMobileBtn('btn-right', () => { keys['ArrowRight'] = true; dasCounters['ArrowRight'] = DAS; move(1); });
+setupMobileBtn('btn-soft', () => { keys['ArrowDown'] = true; dasCounters['ArrowDown'] = DAS; if(drop()) score += 1; });
+setupMobileBtn('btn-hard', () => hardDrop());
+setupMobileBtn('btn-rot-c', () => rotate(1));
+setupMobileBtn('btn-hold', () => hold());
+
+document.addEventListener('touchend', () => {
+  keys['ArrowLeft'] = false; keys['ArrowRight'] = false; keys['ArrowDown'] = false;
+});
+
+// Init
+fillQueue();
+loadImages(() => {
+  document.getElementById('startBtn').addEventListener('click', () => {
+    resetGame();
+    update();
+  }, { once: true });
+});
+
+</script>
+</body>
+</html>
+
+
+
+
